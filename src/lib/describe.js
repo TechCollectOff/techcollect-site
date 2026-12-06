@@ -7,7 +7,7 @@ const LABELS = {
   firmware: 'Logiciel / firmware', batteryHealth: 'Battery Health', batteryState: 'État de la batterie',
   holdsCharge: 'Tient la charge', region: 'Région', modification: 'Modification',
   controllers: 'Manettes fournies', accessories: 'Accessoires', box: "Boîte d'origine", manuals: 'Notices',
-  year: 'Année de sortie', notes: 'Notes',
+  year: 'Année de sortie', description: 'Description', askingPrice: 'Prix demandé', notes: 'Notes',
 }
 
 const fmt = (key, val) => {
@@ -15,6 +15,7 @@ const fmt = (key, val) => {
   if (val === false) return 'Non'
   if (key === 'batteryHealth') return val == null ? 'Inconnue' : `${val} %`
   if (key === 'screenSize') return `${val} pouces`
+  if (key === 'askingPrice') return `${val} €`
   return String(val)
 }
 

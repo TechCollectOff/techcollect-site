@@ -2,13 +2,15 @@
 import { ref, reactive, computed, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import ModelPicker from '../components/ModelPicker.vue'
+import VisibilityPicker from '../components/VisibilityPicker.vue'
 import { IPHONES, IPHONE_STORAGE, IOS_MAJORS, IOS_VERSIONS, iosLabel, IPODS } from '../data/apple'
 import {
   CATEGORIES, CONDITIONS, COMPONENTS, ANDROID_BRANDS, ANDROID_SKINS, ANDROID_VERSIONS,
-  CONSOLE_BRANDS, CONSOLE_REGIONS, CONSOLE_MODS, MP3_BRANDS, COMPUTER_BRANDS, COMPUTER_OS,
+  CONSOLE_BRANDS, CONSOLE_REGIONS, CONSOLE_MODS, MP3_BRANDS, COMPUTER_BRANDS, COMPUTER_OS, OTHER_TYPES,
   RAM_TYPES, STORAGE_TYPES,
 } from '../data/catalog'
 import { createDevice, uploadPhoto, loadCustomModels, addCustomModel } from '../lib/devices'
+import { evaluate, rarityLabel } from '../lib/valuation'
 
 const router = useRouter()
 
@@ -19,16 +21,18 @@ const error = ref('')
 const saving = ref(false)
 const saved = ref(null)
 const customModels = ref([])
+const result = ref(null)
+const preview = computed(() => (category.value && category.value !== 'other' ? evaluate(record.value) : null))
 
 const pick = reactive({ brand: null, model: '', isCustom: false })
 const s = reactive({}) // caractéristiques propres à la catégorie
-const common = reactive({ condition: '', working: {}, notes: '' })
+const common = reactive({ condition: '', working: {}, notes: '', visibility: 'garage' })
 const photo = reactive({ file: null, preview: null })
 
 function resetForm() {
   Object.assign(pick, { brand: null, model: '', isCustom: false })
   for (const k of Object.keys(s)) delete s[k]
-  Object.assign(common, { condition: '', working: {}, notes: '' })
+  Object.assign(common, { condition: '', working: {}, notes: '', visibility: 'garage' })
   Object.assign(photo, { file: null, preview: null })
   error.value = ''
 }
@@ -42,6 +46,7 @@ async function chooseCategory(cat) {
   if (['android', 'ipod', 'mp3'].includes(cat)) s.holdsCharge = 'Oui'
   if (cat === 'computer') Object.assign(s, { formFactor: 'Laptop', origin: 'Préassemblé' })
   if (cat === 'console') Object.assign(s, { modification: "D'origine", controllers: 1, box: false, manuals: false })
+  if (cat === 'other') common.visibility = 'brocante'
   common.working = Object.fromEntries(COMPONENTS[cat].map((c) => [c, true]))
   step.value = 1
   customModels.value = await loadCustomModels(cat)
@@ -109,6 +114,8 @@ function validateStep1() {
       return 'Battery Health : entre 1 et 100 %, ou coche « Inconnue ».'
   }
   if (c === 'android' && !s.androidVersion) return "Choisis la version d'Android."
+  if (c === 'other' && !s.name?.trim()) return "Donne un nom à ton objet."
+  if (c === 'other' && s.askingPrice != null && s.askingPrice !== '' && (s.askingPrice < 0 || s.askingPrice > 1000000)) return 'Prix invalide.'
   return ''
 }
 
@@ -178,15 +185,22 @@ const record = computed(() => {
       batteryState: s.formFactor === 'Laptop' ? s.batteryState : undefined,
     })
   }
-  specs.working = { ...common.working }
+  if (c === 'other') {
+    brand = s.type?.trim() || 'Objet'
+    model = s.name.trim()
+    Object.assign(specs, { description: s.description?.trim() || undefined, askingPrice: s.askingPrice === '' || s.askingPrice == null ? undefined : Number(s.askingPrice) })
+  }
+  if (['android', 'mp3', 'computer'].includes(c) && s.year) specs.year = Number(s.year)
+  if (pick.isCustom && ['iphone', 'ipod', 'android', 'console'].includes(c)) specs.customModel = true
+  if (c !== 'other') specs.working = { ...common.working }
   if (common.notes) specs.notes = common.notes
   for (const k of Object.keys(specs)) if (specs[k] === undefined || specs[k] === '') delete specs[k]
-  return { category: c, brand, model, condition: common.condition, specs }
+  return { category: c, brand, model, condition: common.condition, visibility: common.visibility, specs }
 })
 
 const recapRows = computed(() => {
   const r = record.value
-  const rows = [['Appareil', `${r.brand ?? ''} ${r.model}`.trim()], ['État', CONDITIONS.find((x) => x.value === r.condition)?.label]]
+  const rows = [[r.category === 'other' ? 'Objet' : 'Appareil', r.category === 'other' ? `${r.model} (${r.brand})` : `${r.brand ?? ''} ${r.model}`.trim()], ['État', CONDITIONS.find((x) => x.value === r.condition)?.label]]
   const labels = {
     year: 'Année', storage: 'Stockage', iosVersion: 'Version', batteryHealth: 'Battery Health', androidVersion: 'Android',
     skin: 'Surcouche', holdsCharge: 'Tient la charge', firmware: 'Logiciel', batteryState: 'Batterie', region: 'Région',
@@ -198,6 +212,12 @@ const recapRows = computed(() => {
     const v = r.specs[k]
     if (v === undefined) continue
     rows.push([label, v === true ? 'Oui' : v === false ? 'Non' : v === null ? 'Inconnue' : k === 'batteryHealth' ? `${v} %` : v])
+  }
+  if (r.category === 'other') {
+    if (r.specs.description) rows.push(['Description', r.specs.description])
+    if (r.specs.askingPrice != null) rows.push(['Prix demandé', `${r.specs.askingPrice} €`])
+    rows.push(['Visibilité', 'En brocante uniquement'])
+    return rows
   }
   const broken = Object.entries(r.specs.working).filter(([, ok]) => !ok).map(([p]) => p)
   rows.push(['Hors service', broken.length ? broken.join(', ') : 'Rien, tout fonctionne'])
@@ -213,7 +233,9 @@ async function save() {
     const photo_path = photo.file ? await uploadPhoto(photo.file) : null
     if (pick.isCustom && ['iphone', 'ipod', 'android', 'console'].includes(r.category))
       await addCustomModel(r.category, r.brand, r.model)
-    saved.value = await createDevice({ ...r, photo_path })
+    const v = r.category === 'other' ? { rarity: null, price: null, factors: [] } : evaluate(r)
+    saved.value = await createDevice({ ...r, photo_path, rarity_score: v.rarity, estimated_price: v.price })
+    result.value = v
     step.value = 4
   } catch (e) {
     error.value = e.message
@@ -226,6 +248,7 @@ function addAnother() {
   step.value = 0
   category.value = null
   saved.value = null
+  result.value = null
   resetForm()
 }
 
@@ -306,6 +329,9 @@ const stepNames = ['Type', 'Caractéristiques', 'État et photo', 'Vérification
             <label>Version<input v-model="s.skinVersion" placeholder="ex : 6.1" /></label>
           </div>
           <label>Stockage<input v-model="s.storage" placeholder="ex : 128 Go" /></label>
+          <label>Année de sortie <span class="muted">(facultatif, affine l'estimation)</span>
+            <input v-model.number="s.year" type="number" min="1970" :max="new Date().getFullYear()" inputmode="numeric" placeholder="ex : 2012" />
+          </label>
           <label>Tient la charge ?
             <select v-model="s.holdsCharge"><option>Oui</option><option>Moyennement</option><option>Non</option></select>
           </label>
@@ -338,6 +364,9 @@ const stepNames = ['Type', 'Caractéristiques', 'État et photo', 'Vérification
             <datalist id="mp3-brands"><option v-for="b in MP3_BRANDS" :key="b" :value="b" /></datalist>
           </label>
           <label>Modèle<input v-model="s.model" placeholder="ex : NW-A55" required /></label>
+          <label>Année de sortie <span class="muted">(facultatif, affine l'estimation)</span>
+            <input v-model.number="s.year" type="number" min="1970" :max="new Date().getFullYear()" inputmode="numeric" placeholder="ex : 2012" />
+          </label>
           <div class="row">
             <label>Stockage<input v-model="s.storage" placeholder="ex : 16 Go" /></label>
             <label>Logiciel / firmware<input v-model="s.firmware" placeholder="ex : 2.01" /></label>
@@ -392,6 +421,9 @@ const stepNames = ['Type', 'Caractéristiques', 'État et photo', 'Vérification
             </div>
           </template>
           <label v-else>Nom de la machine<input v-model="s.name" placeholder="ex : Mon PC gaming 2021" required /></label>
+          <label>Année de sortie ou de montage <span class="muted">(facultatif, affine l'estimation)</span>
+            <input v-model.number="s.year" type="number" min="1970" :max="new Date().getFullYear()" inputmode="numeric" placeholder="ex : 2012" />
+          </label>
           <div class="row">
             <label>Système
               <select v-model="s.os" required><option :value="undefined" disabled>Choisir</option><option v-for="o in COMPUTER_OS" :key="o">{{ o }}</option></select>
@@ -424,6 +456,19 @@ const stepNames = ['Type', 'Caractéristiques', 'État et photo', 'Vérification
           </div>
         </template>
 
+        <!-- Autre chose -->
+        <template v-if="category === 'other'">
+          <p class="note">✨ Cet objet n'apparaîtra pas dans ta collection et ne comptera pas dans tes scores. Il sera exposé uniquement dans la <b>Brocante</b>, où tu pourras le modifier ou le retirer.</p>
+          <label>Nom de l'objet<input v-model="s.name" maxlength="120" placeholder="ex : Vinyle Daft Punk Discovery" required /></label>
+          <label>Type d'objet
+            <input v-model="s.type" list="other-types" maxlength="80" placeholder="ex : Vinyle" />
+            <datalist id="other-types"><option v-for="o in OTHER_TYPES" :key="o" :value="o" /></datalist>
+          </label>
+          <label>Description <span class="muted">(facultatif)</span><textarea v-model="s.description" rows="3" maxlength="1000" placeholder="Histoire, édition, détails…" />
+            <small class="warn-tip" data-zone="desc-tip">⚠️ Elle sera publique : n'y mets jamais d'informations personnelles (adresse, téléphone…).</small></label>
+          <label>Prix demandé en € <span class="muted">(facultatif, si tu veux le vendre)</span><input v-model.number="s.askingPrice" type="number" min="0" step="1" inputmode="numeric" placeholder="ex : 40" /></label>
+        </template>
+
         <p v-if="error" class="error">{{ error }}</p>
         <button class="btn primary">Continuer</button>
       </form>
@@ -439,7 +484,7 @@ const stepNames = ['Type', 'Caractéristiques', 'État et photo', 'Vérification
           </div>
         </fieldset>
 
-        <fieldset>
+        <fieldset v-if="category !== 'other'">
           <legend>Ce qui marche <span class="muted">(touche un élément pour le passer en HS)</span></legend>
           <div class="chips">
             <button v-for="(ok, part) in common.working" :key="part" type="button" :class="ok ? 'ok' : 'ko'" @click="common.working[part] = !ok">
@@ -448,8 +493,9 @@ const stepNames = ['Type', 'Caractéristiques', 'État et photo', 'Vérification
           </div>
         </fieldset>
 
-        <label>Notes (rayures, pièces changées, histoire de l'appareil…)
+        <label v-if="category !== 'other'">Notes (rayures, pièces changées, histoire de l'appareil…)
           <textarea v-model="common.notes" rows="3" />
+          <small class="warn-tip" data-zone="notes-tip">⚠️ N'y mets jamais d'informations personnelles : adresse, téléphone, numéro de série complet…</small>
         </label>
 
         <fieldset>
@@ -460,6 +506,11 @@ const stepNames = ['Type', 'Caractéristiques', 'État et photo', 'Vérification
             <input type="file" accept="image/*" hidden @change="onPhoto" />
           </label>
           <small class="muted">Facultative, mais elle rend ta collection bien plus belle.</small>
+        </fieldset>
+
+        <fieldset v-if="category !== 'other'">
+          <legend>Qui peut voir cet appareil ?</legend>
+          <VisibilityPicker v-model="common.visibility" />
         </fieldset>
 
         <p v-if="error" class="error">{{ error }}</p>
@@ -473,22 +524,37 @@ const stepNames = ['Type', 'Caractéristiques', 'État et photo', 'Vérification
         <dl class="recap">
           <template v-for="[k, v] in recapRows" :key="k"><dt>{{ k }}</dt><dd>{{ v }}</dd></template>
         </dl>
+        <div v-if="preview" class="estimate">
+          <div><span class="muted">Rareté estimée</span><strong>{{ preview.rarity }}<small>/100</small></strong></div>
+          <div><span class="muted">Valeur estimée</span><strong>{{ preview.price }} €</strong></div>
+        </div>
         <p v-if="error" class="error">{{ error }}</p>
-        <button class="btn primary" :disabled="saving" @click="save">{{ saving ? 'Enregistrement…' : 'Ajouter à ma collection' }}</button>
+        <button class="btn primary" :disabled="saving" @click="save">{{ saving ? 'Enregistrement…' : category === 'other' ? 'Publier dans la Brocante' : 'Ajouter à ma collection' }}</button>
         <button class="btn ghost" :disabled="saving" @click="back">Modifier</button>
       </section>
 
       <!-- ÉTAPE 4 : terminé -->
       <section v-if="step === 4" class="card form done">
         <span class="big">✅</span>
-        <h2>{{ saved.brand }} {{ saved.model }} ajouté !</h2>
+        <h2 v-if="category === 'other'">{{ saved.model }} est en brocante !</h2>
+        <h2 v-else>{{ saved.brand }} {{ saved.model }} ajouté !</h2>
+        <template v-if="category === 'other'">
+          <p>Ton objet est maintenant exposé dans la Brocante.</p>
+          <button class="btn primary" @click="router.push('/brocante')">Voir dans la Brocante</button>
+          <button class="btn" @click="addAnother">Ajouter autre chose</button>
+        </template>
+        <template v-else>
         <div class="pending">
-          <div><span class="muted">Score de rareté</span><strong>– /100</strong></div>
-          <div><span class="muted">Valeur estimée</span><strong>– €</strong></div>
+          <div><span class="muted">Score de rareté</span><strong class="accent">{{ result.rarity }}<small>/100</small></strong><em>{{ rarityLabel(result.rarity) }}</em></div>
+          <div><span class="muted">Valeur estimée</span><strong>{{ result.price.toLocaleString('fr-FR') }} €</strong><em>marché de l'occasion</em></div>
         </div>
-        <small class="muted">Le calcul du score et de la valeur arrive avec la prochaine mise à jour. Il s'appliquera aussi aux appareils déjà ajoutés.</small>
+        <ul v-if="result.factors.length" class="factors">
+          <li v-for="[sign, text] in result.factors" :key="text" :class="sign === '+' ? 'up' : sign === '−' ? 'down' : ''">{{ sign }} {{ text }}</li>
+        </ul>
+        <small class="muted">Estimation indicative, calculée à partir du modèle, de l'âge, de l'état et des caractéristiques déclarées.</small>
         <button class="btn primary" @click="router.push('/')">Voir ma collection</button>
         <button class="btn" @click="addAnother">Ajouter un autre appareil</button>
+        </template>
       </section>
     </main>
   </div>
@@ -498,7 +564,7 @@ const stepNames = ['Type', 'Caractéristiques', 'État et photo', 'Vérification
 .topbar {
   position: sticky; top: 0; z-index: 5; display: flex; align-items: center; gap: 12px;
   padding: calc(env(safe-area-inset-top) + 12px) 16px 12px;
-  background: rgba(13, 15, 20, 0.85); backdrop-filter: blur(12px); border-bottom: 1px solid var(--line);
+  background: var(--bar-bg); backdrop-filter: var(--glass-filter); border-bottom: 1px solid var(--line);
 }
 .title { font-weight: 700; }
 .spacer { flex: 1; }
@@ -534,9 +600,9 @@ legend { color: var(--muted); font-size: 0.9rem; margin-bottom: 8px; padding: 0;
   background: var(--bg); border: 1px solid var(--line); border-radius: 99px; color: var(--text);
   font: inherit; font-size: 0.88rem; padding: 8px 14px; cursor: pointer;
 }
-.chips button.on { background: var(--accent); border-color: var(--accent); color: #062418; font-weight: 600; }
-.chips button.ok { border-color: rgba(94, 230, 176, 0.4); color: var(--accent); }
-.chips button.ko { border-color: rgba(255, 107, 107, 0.5); color: var(--danger); background: rgba(255, 107, 107, 0.08); }
+.chips button.on { background: var(--accent); border-color: var(--accent); color: var(--on-accent); font-weight: 600; }
+.chips button.ok { border-color: rgba(52, 199, 89, 0.4); color: var(--accent); }
+.chips button.ko { border-color: rgba(255, 59, 48, 0.5); color: var(--danger); background: rgba(255, 59, 48, 0.08); }
 .segmented { display: flex; background: var(--bg); border: 1px solid var(--line); border-radius: 12px; padding: 4px; }
 .segmented button { flex: 1; border: 0; border-radius: 9px; background: transparent; padding: 10px; }
 .segmented button.on { background: var(--panel); color: var(--accent); font-weight: 600; }
@@ -550,11 +616,23 @@ legend { color: var(--muted); font-size: 0.9rem; margin-bottom: 8px; padding: 0;
 .recap { display: grid; grid-template-columns: auto 1fr; gap: 8px 16px; margin: 0; }
 .recap dt { color: var(--muted); }
 .recap dd { margin: 0; }
+.warn-tip { color: var(--danger); font-size: 0.78rem; }
+.note { margin: 0; font-size: 0.88rem; line-height: 1.45; background: rgba(175, 82, 222, 0.1); border: 1px solid rgba(175, 82, 222, 0.25); border-radius: 16px; padding: 10px 12px; }
 
 .done { text-align: center; align-items: center; }
 .big { font-size: 3rem; }
 .pending { display: flex; gap: 12px; width: 100%; }
 .pending div { flex: 1; display: flex; flex-direction: column; gap: 4px; background: var(--bg); border: 1px solid var(--line); border-radius: 12px; padding: 14px; }
-.pending strong { font-size: 1.4rem; }
+.pending strong { font-size: 1.6rem; }
+.pending small { font-size: 0.85rem; color: var(--muted); }
+.pending em { font-style: normal; font-size: 0.8rem; color: var(--muted); }
+.factors { list-style: none; margin: 0; padding: 0; width: 100%; text-align: left; display: flex; flex-direction: column; gap: 6px; font-size: 0.9rem; }
+.factors li { background: var(--bg); border: 1px solid var(--line); border-radius: 10px; padding: 8px 12px; }
+.factors .up { color: var(--accent); }
+.factors .down { color: var(--danger); }
+.estimate { display: flex; gap: 10px; }
+.estimate div { flex: 1; display: flex; flex-direction: column; gap: 2px; background: var(--accent-soft); border-radius: 12px; padding: 10px 14px; }
+.estimate strong { font-size: 1.3rem; }
+.estimate small { color: var(--muted); }
 .done .btn { width: 100%; }
 </style>

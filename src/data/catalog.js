@@ -6,7 +6,14 @@ export const CATEGORIES = {
   ipod:     { label: 'iPod', icon: '🎵', hint: 'Classic, mini, nano, shuffle, touch' },
   mp3:      { label: 'Baladeur MP3', icon: '🎧', hint: 'Walkman, Zune, Creative, iRiver…' },
   console:  { label: 'Console', icon: '🎮', hint: 'Salon ou portable, toutes générations' },
+  other:    { label: 'Autre chose', icon: '✨', hint: 'Un objet hors tech, montré seulement en brocante' },
 }
+
+// Catégories qui comptent dans la collection (tout sauf « Autre chose »)
+export const TECH = ['iphone', 'android', 'computer', 'ipod', 'mp3', 'console']
+export const isTech = (d) => d.category !== 'other'
+
+export const OTHER_TYPES = ['Vinyle', 'Cassette', 'CD', 'Livre', 'BD / Manga', 'Jeu de société', 'Jouet', 'Figurine', 'Carte à collectionner', 'Montre', 'Appareil photo argentique', 'Vêtement', 'Objet vintage', 'Affiche', 'Autre']
 
 // ---------- État ----------
 export const CONDITIONS = [
@@ -26,6 +33,7 @@ export const COMPONENTS = {
   ipod: ['Écran', 'Molette / boutons', 'Tactile', 'Disque dur / stockage', 'Prise jack', 'Port de charge', 'Haut-parleur', 'Wi-Fi'],
   mp3: ['Écran', 'Boutons', 'Stockage', 'Prise jack', 'Port de charge', 'Radio FM'],
   console: ['Allumage', 'Image / sortie vidéo', 'Son', 'Lecteur (disque / cartouche)', 'Manettes', 'Ports manettes', 'Wi-Fi / réseau', 'Ventilation', 'Écran (portable)', 'Batterie (portable)'],
+  other: [],
   computer: ['Allumage', 'Écran', 'Clavier', 'Trackpad / souris', 'Ports USB', 'Wi-Fi', 'Bluetooth', 'Son', 'Webcam', 'Stockage', 'Ventilation', 'Batterie (laptop)'],
 }
 
@@ -97,3 +105,10 @@ export const COMPUTER_BRANDS = ['Apple', 'Dell', 'HP', 'Lenovo', 'IBM', 'Compaq'
 export const COMPUTER_OS = ['Windows', 'macOS / Mac OS X', 'Mac OS classique', 'Linux', 'ChromeOS', 'MS-DOS', 'FreeBSD', 'Autre']
 export const RAM_TYPES = ['DDR', 'DDR2', 'DDR3', 'DDR4', 'DDR5', 'LPDDR', 'SDRAM', 'Mémoire unifiée (Apple)']
 export const STORAGE_TYPES = ['SSD NVMe', 'SSD SATA', 'Disque dur (HDD)', 'eMMC', 'Fusion Drive']
+
+// ---------- Visibilité d'un appareil ----------
+export const VISIBILITY = {
+  grenier:  { icon: '📦', label: 'Au grenier', hint: 'Personne ne le voit' },
+  garage:   { icon: '🏠', label: 'Au garage', hint: 'Tes amis seulement' },
+  brocante: { icon: '🛍️', label: 'En brocante', hint: 'Toute la communauté' },
+}

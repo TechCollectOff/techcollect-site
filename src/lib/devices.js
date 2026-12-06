@@ -53,3 +53,39 @@ export async function addCustomModel(category, brand, model) {
   await supabase.from('custom_models')
     .upsert({ category, brand: brand.trim(), model: model.trim() }, { onConflict: 'category,brand,model', ignoreDuplicates: true })
 }
+
+export async function updateDevice(id, patch) {
+  const { data, error } = await supabase.from('devices').update(patch).eq('id', id).select().single()
+  if (error) throw new Error('La mise à jour a échoué : ' + error.message)
+  return data
+}
+
+export async function deleteDevice(device) {
+  if (device.photo_path) await supabase.storage.from('photos').remove([device.photo_path])
+  const { error } = await supabase.from('devices').delete().eq('id', device.id)
+  if (error) throw new Error('La suppression a échoué : ' + error.message)
+}
+
+export async function replacePhoto(device, file) {
+  const path = await uploadPhoto(file)
+  if (device.photo_path) await supabase.storage.from('photos').remove([device.photo_path])
+  return updateDevice(device.id, { photo_path: path })
+}
+
+// ---------- Historique ----------
+export async function addEvent(deviceId, type, description, data = {}) {
+  const { error } = await supabase.from('device_events').insert({ device_id: deviceId, type, description, data })
+  if (error) throw new Error("L'historique n'a pas pu être enregistré : " + error.message)
+}
+
+export async function loadEvents(deviceId) {
+  const { data } = await supabase.from('device_events').select('*').eq('device_id', deviceId).order('created_at', { ascending: false })
+  return data ?? []
+}
+
+export async function loadAllDevices() {
+  // RLS laisse aussi voir les appareils des amis et de la brocante : on ne garde que les siens
+  const { data, error } = await supabase.from('devices').select('*').eq('user_id', auth.session.user.id).order('created_at', { ascending: false })
+  if (error) throw error
+  return data
+}

@@ -12,7 +12,5 @@ export const supabase = createClient(SUPABASE_URL, SUPABASE_KEY, {
   },
 })
 
-// Le pseudo est converti en adresse interne, jamais montrée à l'utilisateur
-export const pseudoToEmail = (pseudo) => `${pseudo.trim().toLowerCase()}@techcollect.app`
-
 export const PSEUDO_RULE = /^[a-z0-9_.-]{3,20}$/i
+export const EMAIL_RULE = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/

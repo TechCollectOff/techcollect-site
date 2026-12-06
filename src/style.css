@@ -1,64 +1,265 @@
+/* =========================================================
+   TechCollect : thème « verre liquide »
+   - Clair (défaut) ou sombre : html.dark
+   - Verre (défaut) ou opaque : html.opaque (réglage « Réduire la transparence et les réfractions »)
+   - Réfraction réelle de l'arrière-plan sur Chromium : html.refract, la variable --glass-filter
+     avec url(#lg-refract) est posée par lib/prefs.js directement sur la page
+     (une url(#…) écrite dans ce fichier pointerait vers le fichier CSS lui-même).
+   ========================================================= */
 :root {
-  --bg: #0d0f14;
-  --panel: #161a22;
-  --line: #262c38;
-  --text: #e8ecf3;
-  --muted: #8a93a6;
-  --accent: #5ee6b0;
-  --accent-soft: rgba(94, 230, 176, 0.12);
-  --danger: #ff6b6b;
+  --text: #1c1c1e;
+  --muted: #6e6e73;
+  --accent: #28b14c;          /* vert « interrupteur » */
+  --accent-2: #0a84ff;        /* bleu */
+  --accent-soft: rgba(52, 199, 89, 0.14);
+  --on-accent: #ffffff;
+  --danger: #ff3b30;
+  --purple: #8e44ad;
+  --warn-text: #8a5a00;
+  --line: rgba(255, 255, 255, 0.75);
+  --line-soft: rgba(28, 28, 30, 0.08);
+
+  --bg: rgba(255, 255, 255, 0.42);      /* surfaces intérieures (champs, puces) */
+  --panel: rgba(255, 255, 255, 0.38);   /* cartes de verre */
+  --bar-bg: rgba(255, 255, 255, 0.9);   /* barres du haut (90 % pour la lisibilité) */
+  --sheet-bg: rgba(250, 251, 253, 0.95);
+  --chip: rgba(255, 255, 255, 0.72);
+  --scrim: rgba(30, 35, 50, 0.22);
+  --toggle-off: rgba(120, 120, 128, 0.22);
+  --tabbar-bg: rgba(255, 255, 255, 0.5);
+  --tab-pill: rgba(255, 255, 255, 0.75);
+  --tab-active: #0a84ff;
+  --lens-tint: rgba(255, 255, 255, 0.22);
+  --spec: 0.55;
+  --field-bg: rgba(255, 255, 255, 0.55);
+  --btn-bg: rgba(255, 255, 255, 0.5);
+  --page-bg: #eceef3;
+
+  --glass-filter: blur(5px) saturate(185%) brightness(1.04);
+  /* Bords de verre : arête claire en haut, ombre douce en bas, liseré coloré (aberration) sur les côtés */
+  --glass-rim:
+    inset 0 1px 0 rgba(255, 255, 255, 0.95),
+    inset 0 -1px 0 rgba(255, 255, 255, 0.35),
+    inset 1px 0 0 rgba(255, 255, 255, 0.5),
+    inset -1px 0 0 rgba(255, 255, 255, 0.5),
+    inset 3px 0 6px -4px rgba(255, 60, 140, 0.25),
+    inset -3px 0 6px -4px rgba(0, 160, 255, 0.25);
+  --glass-shadow: var(--glass-rim), 0 10px 30px rgba(31, 38, 64, 0.12), 0 2px 6px rgba(31, 38, 64, 0.06);
+  --btn-shadow: inset 0 1px 0 rgba(255, 255, 255, 1), 0 4px 14px rgba(31, 38, 64, 0.1);
+  --radius: 26px;
+  color-scheme: light;
+}
+
+html.dark {
+  --text: #f2f2f7;
+  --muted: #9a9aa2;
+  --accent: #32d74b;
+  --accent-2: #4ea4ff;
+  --accent-soft: rgba(50, 215, 75, 0.16);
+  --on-accent: #ffffff;
+  --danger: #ff6159;
+  --purple: #c58af0;
+  --warn-text: #ffcf70;
+  --line: rgba(255, 255, 255, 0.14);
+  --line-soft: rgba(255, 255, 255, 0.08);
+
+  --bg: rgba(255, 255, 255, 0.07);
+  --panel: rgba(38, 40, 48, 0.42);
+  --bar-bg: rgba(20, 21, 26, 0.88);
+  --sheet-bg: rgba(28, 29, 35, 0.96);
+  --chip: rgba(60, 62, 72, 0.72);
+  --scrim: rgba(0, 0, 0, 0.45);
+  --toggle-off: rgba(120, 120, 128, 0.36);
+  --tabbar-bg: rgba(30, 31, 38, 0.55);
+  --tab-pill: rgba(255, 255, 255, 0.1);
+  --tab-active: #3d9bff;
+  --lens-tint: rgba(255, 255, 255, 0.07);
+  --spec: 0.16;
+  --field-bg: rgba(255, 255, 255, 0.07);
+  --btn-bg: rgba(255, 255, 255, 0.09);
+  --page-bg: #0b0c10;
+
+  --glass-filter: blur(5px) saturate(170%) brightness(0.96);
+  --glass-rim:
+    inset 0 1px 0 rgba(255, 255, 255, 0.22),
+    inset 0 -1px 0 rgba(255, 255, 255, 0.05),
+    inset 1px 0 0 rgba(255, 255, 255, 0.08),
+    inset -1px 0 0 rgba(255, 255, 255, 0.08),
+    inset 3px 0 6px -4px rgba(255, 60, 140, 0.3),
+    inset -3px 0 6px -4px rgba(0, 160, 255, 0.3);
+  --glass-shadow: var(--glass-rim), 0 10px 30px rgba(0, 0, 0, 0.35), 0 2px 6px rgba(0, 0, 0, 0.25);
+  --btn-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.16), 0 4px 14px rgba(0, 0, 0, 0.3);
   color-scheme: dark;
+}
+
+/* « Réduire la transparence et les réfractions » : tout est opaque, sans flou ni reflet */
+html.opaque {
+  --bg: #f2f2f6;
+  --panel: #ffffff;
+  --bar-bg: #f7f7f9;
+  --sheet-bg: #ffffff;
+  --chip: #ececf0;
+  --tabbar-bg: #ffffff;
+  --tab-pill: #ececf0;
+  --field-bg: #ffffff;
+  --btn-bg: #ffffff;
+  --line: rgba(28, 28, 30, 0.12);
+  --spec: 0;
+  --glass-filter: none;
+  --glass-rim: inset 0 0 0 0 transparent;
+  --glass-shadow: 0 1px 3px rgba(31, 38, 64, 0.08);
+  --btn-shadow: 0 1px 2px rgba(31, 38, 64, 0.1);
+}
+html.opaque.dark {
+  --bg: #2a2b31;
+  --panel: #1c1c21;
+  --bar-bg: #16171b;
+  --sheet-bg: #1c1c21;
+  --chip: #2f3037;
+  --tabbar-bg: #1c1c21;
+  --tab-pill: #33343c;
+  --field-bg: #26272d;
+  --btn-bg: #2a2b31;
+  --line: rgba(255, 255, 255, 0.1);
+  --glass-shadow: 0 1px 3px rgba(0, 0, 0, 0.4);
+  --btn-shadow: 0 1px 2px rgba(0, 0, 0, 0.4);
 }
 
 * { box-sizing: border-box; }
 
 html, body {
   margin: 0;
-  background: var(--bg);
+  min-height: 100%;
   color: var(--text);
-  font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Display', 'Inter', system-ui, 'Segoe UI', Roboto, sans-serif;
   -webkit-font-smoothing: antialiased;
   -webkit-tap-highlight-color: transparent;
 }
+html { background: var(--page-bg); }
+body { background: transparent; }
+
+/* Fond : dégradé et taches de couleur, pour que le verre ait quelque chose à réfracter */
+body::before {
+  content: '';
+  position: fixed;
+  inset: -10%;
+  z-index: -1;
+  pointer-events: none;
+  background:
+    radial-gradient(420px 420px at 12% 18%, rgba(52, 199, 89, 0.45), transparent 70%),
+    radial-gradient(520px 420px at 92% 12%, rgba(10, 132, 255, 0.35), transparent 70%),
+    radial-gradient(520px 520px at 85% 78%, rgba(255, 45, 146, 0.28), transparent 70%),
+    radial-gradient(480px 420px at 18% 88%, rgba(255, 159, 10, 0.32), transparent 70%),
+    radial-gradient(380px 380px at 50% 50%, rgba(175, 82, 222, 0.18), transparent 70%),
+    linear-gradient(160deg, #f7f8fb 0%, #e6e9f0 100%);
+}
+html.dark body::before {
+  background:
+    radial-gradient(420px 420px at 12% 18%, rgba(48, 209, 88, 0.3), transparent 70%),
+    radial-gradient(520px 420px at 92% 12%, rgba(10, 132, 255, 0.32), transparent 70%),
+    radial-gradient(520px 520px at 85% 78%, rgba(255, 45, 146, 0.22), transparent 70%),
+    radial-gradient(480px 420px at 18% 88%, rgba(255, 159, 10, 0.2), transparent 70%),
+    radial-gradient(380px 380px at 50% 50%, rgba(175, 82, 222, 0.2), transparent 70%),
+    linear-gradient(160deg, #101218 0%, #07080b 100%);
+}
+html.opaque body::before { background: var(--page-bg); }
+html.opaque { --page-bg: #f2f2f7; }
+html.opaque.dark { --page-bg: #000000; }
 
 .muted { color: var(--muted); }
 .accent { color: var(--accent); }
 .error { color: var(--danger); margin: 0; font-size: 0.92rem; }
 
-.card {
+/* ---------- Verre ---------- */
+.card, .glass {
   background: var(--panel);
   border: 1px solid var(--line);
-  border-radius: 16px;
+  border-radius: var(--radius);
   padding: 18px;
+  box-shadow: var(--glass-shadow);
+  backdrop-filter: var(--glass-filter);
+  position: relative;
+}
+/* Reflet spéculaire en haut à gauche */
+.card::after, .glass::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+  background: linear-gradient(135deg, rgba(255, 255, 255, var(--spec)) 0%, rgba(255, 255, 255, 0) 38%, rgba(255, 255, 255, 0) 70%, rgba(255, 255, 255, calc(var(--spec) * 0.45)) 100%);
+  mix-blend-mode: soft-light;
 }
 
 label { display: flex; flex-direction: column; gap: 6px; font-size: 0.9rem; color: var(--muted); }
 
 input, select, textarea {
-  background: var(--bg);
+  background: var(--field-bg);
   border: 1px solid var(--line);
-  border-radius: 10px;
+  box-shadow: inset 0 1px 3px rgba(31, 38, 64, 0.08);
+  border-radius: 16px;
   color: var(--text);
   font: inherit;
   font-size: 16px; /* évite le zoom auto sur iOS */
   padding: 12px 14px;
   outline: none;
+  backdrop-filter: blur(5px);
 }
-input:focus, select:focus, textarea:focus { border-color: var(--accent); }
+html.opaque input, html.opaque select, html.opaque textarea { backdrop-filter: none; }
+input:focus, select:focus, textarea:focus { border-color: var(--accent-2); box-shadow: 0 0 0 4px rgba(10, 132, 255, 0.15); }
+input::placeholder, textarea::placeholder { color: var(--muted); opacity: 0.75; }
+select option { background: var(--page-bg); color: var(--text); }
 
+/* ---------- Boutons (pilules de verre) ---------- */
 .btn {
-  background: var(--panel);
+  position: relative;
+  background: var(--btn-bg);
   border: 1px solid var(--line);
-  border-radius: 12px;
+  border-radius: 999px;
   color: var(--text);
   cursor: pointer;
   font: inherit;
   font-weight: 600;
-  padding: 13px 16px;
-  transition: border-color 0.15s, opacity 0.15s;
+  padding: 13px 18px;
+  box-shadow: var(--btn-shadow);
+  backdrop-filter: var(--glass-filter);
+  transition: transform 0.15s ease, box-shadow 0.15s ease, opacity 0.15s;
 }
-.btn:hover { border-color: var(--accent); }
-.btn:disabled { opacity: 0.5; cursor: default; }
-.btn.primary { background: var(--accent); border-color: var(--accent); color: #062418; }
-.btn.ghost { background: transparent; }
-.btn.small { padding: 7px 12px; font-size: 0.85rem; border-radius: 9px; }
+.btn:hover { filter: brightness(1.03); }
+.btn:active { transform: scale(0.97); }
+.btn:disabled { opacity: 0.5; cursor: default; transform: none; }
+.btn.primary {
+  background: linear-gradient(180deg, rgba(76, 217, 100, 0.95), rgba(40, 177, 76, 0.95));
+  border-color: rgba(255, 255, 255, 0.35);
+  color: var(--on-accent);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.55), inset 0 -2px 6px rgba(0, 80, 20, 0.2), 0 8px 22px rgba(40, 177, 76, 0.3);
+}
+.btn.ghost { background: var(--bg); box-shadow: var(--btn-shadow); }
+.btn.small { padding: 7px 13px; font-size: 0.85rem; }
+
+/* ---------- Transitions entre les pages ---------- */
+.page-in { animation: page-in 0.38s cubic-bezier(0.2, 0.8, 0.2, 1); }
+@keyframes page-in {
+  from { transform: translateY(10px) scale(0.992); }
+  to { transform: none; }
+}
+/* Voile de verre : l'ancienne image se fond dans un flou qui se dissipe sur la nouvelle page */
+.page-veil {
+  position: fixed; inset: 0; z-index: 14; pointer-events: none;
+  animation: veil 0.42s ease-out forwards;
+}
+@keyframes veil {
+  from { backdrop-filter: blur(14px) saturate(160%); background: rgba(255, 255, 255, 0.12); }
+  to { backdrop-filter: blur(0.01px) saturate(101%); background: rgba(255, 255, 255, 0); }
+}
+html.dark .page-veil { animation-name: veil-dark; }
+@keyframes veil-dark {
+  from { backdrop-filter: blur(14px) saturate(140%); background: rgba(0, 0, 0, 0.18); }
+  to { backdrop-filter: blur(0.01px) saturate(101%); background: rgba(0, 0, 0, 0); }
+}
+html.opaque .page-in { animation: none; }
+html.opaque .page-veil { display: none; }
+@media (prefers-reduced-motion: reduce) {
+  .page-in, .page-veil { animation: none; }
+  .page-veil { display: none; }
+}

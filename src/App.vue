@@ -2,6 +2,12 @@
 import { watch } from 'vue'
 import { useRouter, useRoute } from 'vue-router'
 import { auth } from './lib/auth'
+import { startInbox, stopInbox } from './lib/messages'
+import { loadRelations, social } from './lib/social'
+import BanScreen from './components/BanScreen.vue'
+import AgeGate from './components/AgeGate.vue'
+import BottomNav from './components/BottomNav.vue'
+import { ui, prefs } from './lib/prefs'
 
 const router = useRouter()
 const route = useRoute()
@@ -12,8 +18,37 @@ watch(() => !!auth.session, (loggedIn) => {
   if (!loggedIn) router.replace('/connexion')
   else if (route.name === 'auth') router.replace('/')
 })
+
+// Messages en direct et relations d'amitié dès qu'on est connecté
+watch(() => auth.session?.user?.id, (uid) => {
+  stopInbox()
+  social.relations = []
+  social.loaded = false
+  if (uid) { startInbox(); loadRelations() }
+}, { immediate: true })
+
+// Transition entre les pages : un voile de verre flou qui se dissipe (rien en mode opaque)
+let veilTimer
+watch(() => route.path + ':' + ui.refreshKey, () => {
+  if (prefs.reduceGlass) return
+  ui.veil++
+  clearTimeout(veilTimer)
+  veilTimer = setTimeout(() => (ui.veilOn = false), 450)
+  ui.veilOn = true
+})
 </script>
 
 <template>
-  <RouterView />
+  <BanScreen v-if="auth.ban" />
+  <AgeGate v-else-if="auth.session && auth.profileLoaded && auth.birthYear == null" />
+  <template v-else>
+    <!-- Chaque page entre avec un léger fondu « verre » ; la clé change aussi quand on appuie sur Rafraîchir -->
+    <RouterView v-slot="{ Component, route: r }">
+      <div :key="r.path + ':' + ui.refreshKey" class="page-in">
+        <component :is="Component" />
+      </div>
+    </RouterView>
+    <div v-if="ui.veilOn" :key="ui.veil" class="page-veil" aria-hidden="true" />
+    <BottomNav v-if="auth.session && route.meta.tab" />
+  </template>
 </template>

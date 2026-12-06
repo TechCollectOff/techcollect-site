@@ -14,6 +14,10 @@ Adresse de l'app : https://techcollectoff.github.io/techcollect-site/
 - Ajout d'un appareil en 4 étapes pour 6 catégories : iPhone, Android, ordinateur, iPod, baladeur MP3, console
 - Listes de modèles intégrées, ajout d'un modèle absent (partagé avec tous les utilisateurs)
 - Photo compressée puis stockée en privé
+- Brocante, Cercle social, messages chiffrés de bout en bout, WrappedUp, administration
+- Espaces séparés moins de 18 ans / adultes, signalements dans l'espace moins de 18 ans
+- Réglages : mode sombre, « Réduire la transparence et les réfractions »
+- Verre liquide : lentille animée dans la barre d'onglets, réfraction de l'arrière-plan sur Chrome, Edge et Android
 
 ## Lancer en local
 ```bash
@@ -21,6 +25,9 @@ npm install
 npm run dev
 ```
 
+## Base de données
+Scripts à lancer dans l'ordre dans Supabase (SQL Editor) : `schema.sql`, puis `002` à `008`.
+
 ## Déploiement
-Chaque push sur `main` construit et publie le site via GitHub Actions.
-Dans les réglages du dépôt : Settings > Pages > Source = **GitHub Actions**.
+GitHub Pages publie le dossier `docs/` de la branche `main` (Settings > Pages > Deploy from a branch > `main` / `/docs`).
+Après une modification : `npm run build`, puis remplacer le contenu de `docs/` par celui de `dist/` (garder `docs/.nojekyll`).
