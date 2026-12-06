@@ -3,15 +3,29 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-    <meta name="theme-color" content="#0d0f14" />
+    <meta name="theme-color" content="#eceef3" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
-    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="default" />
     <link rel="icon" type="image/svg+xml" href="./favicon.svg" />
     <title>TechCollect</title>
-    <script type="module" crossorigin src="./assets/index-C4iPAbf3.js"></script>
-    <link rel="stylesheet" crossorigin href="./assets/index-CkoZ7tSG.css">
+    <script type="module" crossorigin src="./assets/index-D0nMkXqy.js"></script>
+    <link rel="stylesheet" crossorigin href="./assets/index-DOSainZS.css">
   </head>
   <body>
+    <!-- Réfraction « verre liquide » : lentille sur les bords + aberration chromatique (utilisée par backdrop-filter sur Chromium) -->
+    <svg width="0" height="0" style="position:absolute" aria-hidden="true">
+      <filter id="lg-refract" x="0%" y="0%" width="100%" height="100%" color-interpolation-filters="sRGB" primitiveUnits="objectBoundingBox">
+        <feImage href="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAQAAAAEACAYAAABccqhmAAACx0lEQVR42u3Zy47DIBBFwcY8vjt/nmxRC++yMLhKQla2THx0NSm1fr4jIvritMUznzo97841PfMpi2c+MT3j5jM8yfy9zWf1vc9nfm/uzvz+5bN6f/MZEdFi+GPBW7XoLgEEABAAQAAAAQDODkBzCWABABYAYAEAFgAgAIAAAAIACACwfwCqSwALALAAAAEABAAQAEAAAAEABADYPwCXSwALALAAAAEABAAQAEAAgNMCUFwCWACABQBYAIAFAAgAIACAAAACAOzObwBgAQAWACAAgAAA/gcAWACAAAACAAgAIACAAAACAAgAIACAAAACAAgAIACAAAACAAgAIACAAAACAAgAIACAAAACAAgAIACAAAACAAgAIACAAAACAALgCkAAAAEABAAQAEAAAAEABAAQAEAAAAEABAAQAEAAAAEABAAQAEAAAAEABAAQAEAAAAEABAAQAEAAAAEABAAQAEAAAAEABAAQAEAAAAEABAAQABAAQAAAAQAEABAAQAAAAQAEABAAQAAAAQAEABAAQAAAAQAEABAAQAAAAQAEABAAQAAAAQAEABAAQAAAAQAEABAAQAAAAQAEABAAQAAAAQAEABAAEABAAAABAAQAEABAAAABAAQAEABAAAABAAQAEABAAAABAAQAEABAAAABAAQAEABAAAABAAQAEABAAAABAAQAEABAAAABAAQAEABAAAABAAQAEAAQAEAAAAEABAAQAEAAAAEABAAQAEAAAAEABAAQAEAAAAEABAAQAEAAAAEABAAQAEAAAAEABAAQAODPWhSXABYAYAEAAgAIACAAgAAApwXA7wBgAQAWAGABABYAIACAAAACAAgAcEAAqksACwCwAAABAAQAEABAAAABAAQA2D8AzSWABQBYAIAAAAIACAAgAMBpAeguASwAwAIALADAAgAEABAAQAAAAQD2D8BwCfBWPzEdBh1eXpmQAAAAAElFTkSuQmCC" x="0" y="0" width="1" height="1" preserveAspectRatio="none" result="map" />
+        <feDisplacementMap in="SourceGraphic" in2="map" scale="0.12" xChannelSelector="R" yChannelSelector="G" result="dR" />
+        <feDisplacementMap in="SourceGraphic" in2="map" scale="0.1" xChannelSelector="R" yChannelSelector="G" result="dG" />
+        <feDisplacementMap in="SourceGraphic" in2="map" scale="0.08" xChannelSelector="R" yChannelSelector="G" result="dB" />
+        <feColorMatrix in="dR" type="matrix" values="1 0 0 0 0  0 0 0 0 0  0 0 0 0 0  0 0 0 1 0" result="r" />
+        <feColorMatrix in="dG" type="matrix" values="0 0 0 0 0  0 1 0 0 0  0 0 0 0 0  0 0 0 1 0" result="g" />
+        <feColorMatrix in="dB" type="matrix" values="0 0 0 0 0  0 0 0 0 0  0 0 1 0 0  0 0 0 1 0" result="b" />
+        <feComposite in="r" in2="g" operator="arithmetic" k2="1" k3="1" result="rg" />
+        <feComposite in="rg" in2="b" operator="arithmetic" k2="1" k3="1" />
+      </filter>
+    </svg>
     <div id="app"></div>
   </body>
 </html>
