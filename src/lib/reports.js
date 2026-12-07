@@ -14,10 +14,11 @@ export const REASONS = [
 ]
 export const reasonLabel = (v) => REASONS.find((r) => r.value === v) ?? { icon: '🚩', label: v }
 
-export async function sendReport({ targetUser, deviceId = null, reason, details = '', quoted = '' }) {
+export async function sendReport({ targetUser, deviceId = null, videoId = null, reason, details = '', quoted = '' }) {
   const { error } = await supabase.from('reports').insert({
     target_user: targetUser,
     device_id: deviceId,
+    video_id: videoId,
     reason,
     details: details.trim().slice(0, 1000) || null,
     quoted: quoted.slice(0, 4000) || null,

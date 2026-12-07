@@ -1,7 +1,11 @@
 <script setup>
-import { watch } from 'vue'
+import { watch, computed, onMounted, onUnmounted } from 'vue'
 import { useRouter, useRoute } from 'vue-router'
-import { auth } from './lib/auth'
+import { auth, reloadProfile } from './lib/auth'
+import { loadNotices } from './lib/sos'
+import ForbiddenScreen from './components/ForbiddenScreen.vue'
+import PauseScreen from './components/PauseScreen.vue'
+import NoticeSheet from './components/NoticeSheet.vue'
 import { startInbox, stopInbox } from './lib/messages'
 import { loadRelations, social } from './lib/social'
 import BanScreen from './components/BanScreen.vue'
@@ -24,8 +28,19 @@ watch(() => auth.session?.user?.id, (uid) => {
   stopInbox()
   social.relations = []
   social.loaded = false
-  if (uid) { startInbox(); loadRelations() }
+  if (uid) { startInbox(); loadRelations(); loadNotices() }
 }, { immediate: true })
+
+// Messages du modérateur et pause : vérifiés régulièrement et à chaque retour sur l'app
+const pausedNow = computed(() => auth.pausedUntil && new Date(auth.pausedUntil) > new Date())
+function poll() { if (auth.session) { loadNotices(); reloadProfile() } }
+let pollTimer
+onMounted(() => {
+  pollTimer = setInterval(poll, 60000)
+  document.addEventListener('visibilitychange', () => document.visibilityState === 'visible' && poll())
+})
+onUnmounted(() => clearInterval(pollTimer))
+watch(() => ui.refreshKey, poll)
 
 // Transition entre les pages : un voile de verre flou qui se dissipe (rien en mode opaque)
 let veilTimer
@@ -39,7 +54,9 @@ watch(() => route.path + ':' + ui.refreshKey, () => {
 </script>
 
 <template>
-  <BanScreen v-if="auth.ban" />
+  <ForbiddenScreen v-if="auth.forbidden" />
+  <BanScreen v-else-if="auth.ban" />
+  <PauseScreen v-else-if="auth.session && pausedNow" />
   <AgeGate v-else-if="auth.session && auth.profileLoaded && auth.birthYear == null" />
   <template v-else>
     <!-- Chaque page entre avec un léger fondu « verre » ; la clé change aussi quand on appuie sur Rafraîchir -->
@@ -50,5 +67,6 @@ watch(() => route.path + ':' + ui.refreshKey, () => {
     </RouterView>
     <div v-if="ui.veilOn" :key="ui.veil" class="page-veil" aria-hidden="true" />
     <BottomNav v-if="auth.session && route.meta.tab" />
+    <NoticeSheet v-if="auth.session" />
   </template>
 </template>

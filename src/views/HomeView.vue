@@ -5,6 +5,7 @@ import { useRouter } from 'vue-router'
 import { auth } from '../lib/auth'
 import RefreshButton from '../components/RefreshButton.vue'
 import { openReportsCount } from '../lib/reports'
+import { openSosCount } from '../lib/sos'
 import DeviceDetail from '../components/DeviceDetail.vue'
 import { CATEGORIES as CATEGORY, VISIBILITY, isTech } from '../data/catalog'
 import { loadAllDevices, photoUrl, updateDevice } from '../lib/devices'
@@ -56,7 +57,10 @@ async function syncValuations() {
 
 const openReports = ref(0)
 onMounted(load)
-watch(() => auth.isAdmin, (a) => { if (a) openReportsCount().then((n) => (openReports.value = n)).catch(() => {}) }, { immediate: true })
+watch(() => auth.isAdmin, async (a) => {
+  if (!a) return
+  try { openReports.value = (await openReportsCount()) + (await openSosCount()) } catch { /* rien */ }
+}, { immediate: true })
 </script>
 
 <template>

@@ -2,8 +2,8 @@ import { supabase } from './supabase'
 import { auth } from './auth'
 
 // ---------- Photos ----------
-// Réduit la photo (1600 px max, JPEG) avant l'envoi : plus rapide sur mobile et moins de stockage
-export async function compressImage(file, maxSize = 1600, quality = 0.82) {
+// Réduit la photo (1200 px max, JPEG) avant l'envoi : ~150 Ko, plus rapide sur mobile, moins de stockage et de téléchargement
+export async function compressImage(file, maxSize = 1200, quality = 0.78) {
   const bitmap = await createImageBitmap(file).catch(() => null)
   if (!bitmap) return file // format non lisible par le navigateur : envoi tel quel
   const scale = Math.min(1, maxSize / Math.max(bitmap.width, bitmap.height))
@@ -19,7 +19,11 @@ export async function uploadPhoto(file) {
   const blob = await compressImage(file)
   const path = `${userId}/${crypto.randomUUID()}.jpg`
   const { error } = await supabase.storage.from('photos').upload(path, blob, { contentType: 'image/jpeg' })
-  if (error) throw new Error("L'envoi de la photo a échoué : " + error.message)
+  if (error) {
+    // Refus par la règle de place disponible : stockage presque plein
+    if (/row-level security|policy|403|Unauthorized/i.test(error.message || '')) throw new Error("Le stockage de TechCollect est presque plein : la photo n'a pas pu être envoyée. Réessaie dans quelques heures (les vidéos de l'Étagère libèrent de la place en 24 h) ou ajoute l'appareil sans photo.")
+    throw new Error("L'envoi de la photo a échoué : " + error.message)
+  }
   return path
 }
 

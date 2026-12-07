@@ -9,6 +9,8 @@ import { pseudosFor } from '../lib/social'
 import { photoUrl } from '../lib/devices'
 import { supabase } from '../lib/supabase'
 import RefreshButton from '../components/RefreshButton.vue'
+import { listSos, logSos, noticesForSos, sendSupport, pauseAccount, banClient, listBannedClients, unbanClient } from '../lib/sos'
+import { deleteVideo } from '../lib/shelf'
 
 const router = useRouter()
 const route = useRoute()
@@ -24,6 +26,66 @@ const confirm = ref(false)
 const busy = ref(false)
 const notice = ref('')
 
+// ---------- SOS des moins de 18 ans ----------
+const sos = ref([])
+const sosNotices = ref([])
+const sosError = ref('')
+const sosOpen = ref(null)       // alerte dépliée
+const sosBan = ref(null)        // alerte dont on prépare le ban IP
+const sosBanMsg = ref('')
+const sosBanConfirm = ref(false)
+const sosBusy = ref(false)
+const banned = ref([])
+const store = ref(null)   // jauge de stockage et de téléchargement
+async function loadStorage() {
+  const { data } = await supabase.rpc('admin_storage')
+  store.value = data?.[0] ?? null
+}
+const mo = (n) => Math.round(Number(n || 0) / 1048576)
+const pct = (a, b) => Math.min(100, Math.round((Number(a) / Math.max(1, Number(b))) * 100))
+
+async function loadSos() {
+  sosError.value = ''
+  try {
+    sos.value = await listSos('open')
+    sosNotices.value = await noticesForSos(sos.value.map((a) => a.id))
+    banned.value = await listBannedClients()
+  } catch (e) { sosError.value = e.message }
+}
+const answerFor = (a) => sosNotices.value.find((n) => n.sos_id === a.id && n.template === 'soutien')
+async function sosAct(a, fn, label) {
+  sosBusy.value = true
+  sosError.value = ''
+  try { await fn(); await logSos(a, label) } catch (e) { sosError.value = e.message } finally { sosBusy.value = false }
+}
+const support = (a) => sosAct(a, async () => { await sendSupport(a.reporter, a.id); sosNotices.value = await noticesForSos(sos.value.map((x) => x.id)) }, `message de soutien envoyé à ${a.reporter_pseudo}`)
+const pause = (a) => sosAct(a, () => pauseAccount(a.reporter, 30), `pause de 30 minutes pour ${a.reporter_pseudo}`)
+async function banFromSos(a) {
+  if (!sosBanMsg.value.trim()) { sosError.value = 'Écris le message qui s\'affichera sur son écran.'; return }
+  if (!sosBanConfirm.value) { sosBanConfirm.value = true; return }
+  await sosAct(a, () => banClient(a.target_user, sosBanMsg.value.trim()), `${a.target_pseudo} banni (IP + appareil, compte supprimé)`)
+  a.target_user = null
+  sosBan.value = null
+  sosBanConfirm.value = false
+  banned.value = await listBannedClients()
+}
+async function closeSos(a) {
+  try { await logSos(a, 'alerte classée', 'done'); sos.value = sos.value.filter((x) => x.id !== a.id) } catch (e) { sosError.value = e.message }
+}
+function downloadTranscript(a) {
+  const body = `${a.transcript}\n\n--- Décisions de la modération ---\n${(a.actions ?? []).join('\n') || '(aucune)'}\n`
+  const url = URL.createObjectURL(new Blob([body], { type: 'text/plain;charset=utf-8' }))
+  const link = document.createElement('a')
+  link.href = url
+  link.download = `SOS ${a.reporter_pseudo ?? 'enfant'} ${new Date(a.created_at).toISOString().slice(0, 10)}.txt`
+  link.click()
+  URL.revokeObjectURL(url)
+}
+async function unban(b) {
+  try { await unbanClient(b.id); banned.value = banned.value.filter((x) => x.id !== b.id) } catch (e) { sosError.value = e.message }
+}
+const time = (iso) => new Date(iso).toLocaleString('fr-FR', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })
+
 // ---------- Signalements (espace moins de 18 ans) ----------
 const reports = ref([])
 const reportNames = ref({})
@@ -38,6 +100,7 @@ async function loadReports() {
     const list = await listReports('open')
     reports.value = list
     reportNames.value = await pseudosFor(list.flatMap((r) => [r.reporter, r.target_user]))
+    loadReportVideos(list)
     const ids = [...new Set(list.map((r) => r.device_id).filter(Boolean))]
     if (ids.length) {
       const { data } = await supabase.from('devices').select('*').in('id', ids)
@@ -48,6 +111,24 @@ async function loadReports() {
 }
 // Nombre de signalements par post (3 personnes = post masqué automatiquement)
 const countFor = (deviceId) => reports.value.filter((r) => r.device_id === deviceId).length
+const reportVideos = ref({})
+async function loadReportVideos(list) {
+  const ids = [...new Set(list.map((r) => r.video_id).filter(Boolean))]
+  if (!ids.length) return
+  const { data } = await supabase.from('shelf_videos').select('*').in('id', ids)
+  reportVideos.value = Object.fromEntries((data ?? []).map((v) => [v.id, v]))
+}
+async function deleteReportedVideo(r) {
+  const v = reportVideos.value[r.video_id]
+  if (!v) return
+  try {
+    const same = reports.value.filter((x) => x.video_id === r.video_id).map((x) => x.id)
+    await closeReports(same)
+    await deleteVideo(v)
+    reports.value = reports.value.filter((x) => x.video_id !== r.video_id)
+    notice.value = 'Vidéo supprimée et signalements classés.'
+  } catch (e) { reportsError.value = e.message }
+}
 
 async function closeReport(r) {
   try {
@@ -90,7 +171,7 @@ async function load() {
     if (u) openBan(u)
   }
 }
-onMounted(() => { load(); loadReports() })
+onMounted(() => { load(); loadReports(); loadSos(); loadStorage() })
 
 const filtered = computed(() => {
   const q = query.value.trim().toLowerCase()
@@ -145,6 +226,56 @@ const date = (iso) => new Date(iso).toLocaleDateString('fr-FR', { day: 'numeric'
           <div class="card"><strong>{{ stats.brocante }}</strong><span class="muted">en brocante</span></div>
         </section>
 
+        <section v-if="store" class="card gauge">
+          <h2>💾 Offre gratuite Supabase</h2>
+          <div class="g"><span>Stockage : {{ mo(store.photos) }} Mo de photos + {{ mo(store.videos) }} Mo de vidéos / {{ mo(store.budget) }} Mo</span>
+            <div class="bar"><i class="ph" :style="{ width: pct(store.photos, store.budget) + '%' }" /><i class="vi" :style="{ width: pct(store.videos, store.budget) + '%' }" /></div></div>
+          <div class="g"><span>Vidéos téléchargées ce mois : {{ mo(store.egress_month) }} Mo / {{ mo(store.egress_cap) }} Mo</span>
+            <div class="bar"><i class="vi" :style="{ width: pct(store.egress_month, store.egress_cap) + '%' }" /></div></div>
+          <small class="muted">{{ store.active_videos }} vidéo{{ store.active_videos > 1 ? 's' : '' }} en ligne · chacune disparaît après 24 h ; si la place manque, les moins vues partent en premier.</small>
+        </section>
+
+        <section>
+          <h2>🆘 SOS des moins de 18 ans <span v-if="sos.length" class="count">{{ sos.length }}</span></h2>
+          <div class="card guide">
+            <strong>En cas de danger grave pour un enfant</strong> (menaces, demande de photos intimes, chantage, rendez-vous) :
+            ne supprime pas la conversation, <b>télécharge-la</b>, puis signale-la sur <a href="https://www.internet-signalement.gouv.fr" target="_blank" rel="noopener">PHAROS</a>
+            et appelle le <a href="tel:17">17</a> en cas de danger immédiat ou le <a href="tel:119">119</a>.
+          </div>
+          <p v-if="sosError" class="error">{{ sosError }}</p>
+          <p v-if="!sos.length" class="card muted">Aucun SOS en attente.</p>
+          <article v-for="a in sos" :key="a.id" class="card sos">
+            <header class="sos-head">
+              <span class="pulse" />
+              <div class="grow">
+                <strong>{{ a.reporter_pseudo ?? 'compte supprimé' }} a appuyé sur SOS</strong>
+                <small class="muted">contre <b>{{ a.target_pseudo ?? '?' }}</b> · {{ time(a.created_at) }} · contact coupé automatiquement</small>
+              </div>
+            </header>
+            <button class="link" @click="sosOpen = sosOpen === a.id ? null : a.id">{{ sosOpen === a.id ? 'Masquer' : 'Lire' }} la conversation</button>
+            <pre v-if="sosOpen === a.id" class="quoted transcript">{{ a.transcript }}</pre>
+            <p v-if="answerFor(a)" class="answer" :class="answerFor(a).answer">
+              💬 Message de soutien envoyé ·
+              <template v-if="answerFor(a).answer === 'oui'"><b>l'enfant souhaite que les autorités soient prévenues</b></template>
+              <template v-else-if="answerFor(a).answer === 'non'">l'enfant ne souhaite pas, pour l'instant, que les autorités soient prévenues</template>
+              <template v-else>en attente de sa réponse</template>
+            </p>
+            <div class="ractions">
+              <button class="btn small danger" :disabled="sosBusy || !a.target_user" @click="sosBan = sosBan === a.id ? null : a.id; sosBanMsg = ''; sosBanConfirm = false">⛔ Ban IP + appareil de {{ a.target_pseudo }}</button>
+              <button class="btn small" :disabled="sosBusy || !a.reporter || !!answerFor(a)" @click="support(a)">💬 Message de soutien</button>
+              <button class="btn small" :disabled="sosBusy || !a.reporter" @click="pause(a)">⏸️ Pause 30 min</button>
+              <button class="btn small" @click="downloadTranscript(a)">⬇️ Télécharger</button>
+              <button class="btn small" @click="closeSos(a)">✓ Classer</button>
+            </div>
+            <div v-if="sosBan === a.id" class="banbox">
+              <p class="warn">⚠️ Le compte de {{ a.target_pseudo }} et ses données seront supprimés. Sa connexion (IP) et son appareil seront bloqués <b>définitivement</b> : toute personne utilisant la même connexion (même box, même collège) sera aussi bloquée, jusqu'à ce que tu la débloques ci-dessous.</p>
+              <textarea v-model="sosBanMsg" rows="2" maxlength="1000" placeholder="Message affiché sur son écran…" />
+              <button class="btn small danger-fill" :disabled="sosBusy" @click="banFromSos(a)">{{ sosBanConfirm ? `Confirmer : bannir ${a.target_pseudo} (IP + appareil)` : 'Bannir' }}</button>
+            </div>
+            <ul v-if="a.actions?.length" class="log"><li v-for="l in a.actions" :key="l">{{ l }}</li></ul>
+          </article>
+        </section>
+
         <section>
           <h2>🚩 Signalements des moins de 18 ans <span v-if="reports.length" class="count">{{ reports.length }}</span></h2>
           <p v-if="reportsError" class="error">{{ reportsError }}</p>
@@ -156,7 +287,7 @@ const date = (iso) => new Date(iso).toLocaleDateString('fr-FR', { day: 'numeric'
               <div class="grow">
                 <strong>{{ reasonLabel(r.reason).icon }} {{ reasonLabel(r.reason).label }}</strong>
                 <small class="muted">
-                  {{ reportNames[r.reporter] }} a signalé {{ r.device_id || r.device_label ? 'le post' : 'le compte' }}
+                  {{ reportNames[r.reporter] }} a signalé {{ r.video_id ? 'la vidéo' : r.device_id || r.device_label ? 'le post' : 'le compte' }}
                   <b>{{ r.device_label ? `« ${r.device_label} » de ` : '' }}{{ reportNames[r.target_user] }}</b>
                   · {{ date(r.created_at) }}
                   <template v-if="r.device_label && !reportPosts[r.device_id]"> · post supprimé ou retiré de la brocante</template>
@@ -167,6 +298,7 @@ const date = (iso) => new Date(iso).toLocaleDateString('fr-FR', { day: 'numeric'
                 <pre v-if="openQuote === r.id" class="quoted">{{ r.quoted }}</pre>
                 <div class="ractions">
                   <button v-if="reportPosts[r.device_id]" class="btn small danger" @click="deleteReportedPost(r)">🗑️ Supprimer le post</button>
+                  <button v-if="reportVideos[r.video_id]" class="btn small danger" @click="deleteReportedVideo(r)">🗑️ Supprimer la vidéo</button>
                   <button class="btn small danger" @click="banFromReport(r)">🚫 Bannir {{ reportNames[r.target_user] }}</button>
                   <button class="btn small" @click="closeReport(r)">✓ Classer</button>
                 </div>
@@ -197,6 +329,20 @@ const date = (iso) => new Date(iso).toLocaleDateString('fr-FR', { day: 'numeric'
                 <small class="muted">Inscrit le {{ date(u.created_at) }} · {{ u.devices }} appareil{{ u.devices > 1 ? 's' : '' }} · {{ u.in_brocante }} en brocante</small>
               </div>
               <button v-if="!u.is_admin" class="btn small danger" @click="openBan(u)">Bannir</button>
+            </li>
+          </ul>
+        </section>
+
+        <section v-if="banned.length">
+          <h2>⛔ Connexions et appareils bloqués</h2>
+          <ul class="list card">
+            <li v-for="b in banned" :key="b.id">
+              <div class="grow">
+                <strong>{{ b.pseudo ?? 'compte supprimé' }}</strong>
+                <small class="muted">{{ date(b.created_at) }} · IP {{ b.ip_masked ?? 'inconnue' }}{{ b.has_device ? ' · appareil' : '' }}</small>
+                <p v-if="b.reason">« {{ b.reason }} »</p>
+              </div>
+              <button class="btn small" @click="unban(b)">Débloquer</button>
             </li>
           </ul>
         </section>
@@ -248,6 +394,25 @@ const date = (iso) => new Date(iso).toLocaleDateString('fr-FR', { day: 'numeric'
   background: var(--bar-bg); backdrop-filter: var(--glass-filter); border-bottom: 1px solid var(--line);
 }
 .title { font-weight: 800; flex: 1; }
+.gauge { display: flex; flex-direction: column; gap: 10px; }
+.gauge h2 { margin: 0; }
+.g { display: flex; flex-direction: column; gap: 4px; font-size: 0.84rem; }
+.gauge .bar { display: flex; height: 10px; border-radius: 99px; background: var(--bg); overflow: hidden; border: 1px solid var(--line); }
+.gauge .bar i { display: block; height: 100%; }
+.gauge .ph { background: var(--accent); }
+.gauge .vi { background: var(--accent-2); }
+.guide { font-size: 0.86rem; line-height: 1.45; border-color: rgba(255, 59, 48, 0.4); margin-bottom: 10px; }
+.guide a { color: var(--accent-2); font-weight: 700; }
+.sos { display: flex; flex-direction: column; gap: 8px; margin-bottom: 10px; border-color: rgba(255, 59, 48, 0.45); }
+.sos-head { display: flex; align-items: center; gap: 10px; }
+.pulse { width: 12px; height: 12px; border-radius: 50%; background: var(--danger); box-shadow: 0 0 0 0 rgba(255, 59, 48, 0.6); animation: pulse 1.6s infinite; flex-shrink: 0; }
+@keyframes pulse { 70% { box-shadow: 0 0 0 10px rgba(255, 59, 48, 0); } 100% { box-shadow: 0 0 0 0 rgba(255, 59, 48, 0); } }
+.transcript { max-height: 320px; overflow-y: auto; }
+.answer { margin: 0; font-size: 0.85rem; padding: 8px 10px; border-radius: 10px; background: var(--bg); }
+.answer.oui { background: rgba(255, 59, 48, 0.12); color: var(--danger); }
+.banbox { display: flex; flex-direction: column; gap: 8px; }
+.banbox textarea { width: 100%; }
+.log { margin: 0; padding-left: 18px; font-size: 0.78rem; color: var(--muted); }
 .count { background: var(--danger); color: #fff; font-size: 0.75rem; padding: 1px 8px; border-radius: 99px; margin-left: 6px; }
 .list.reports li { align-items: flex-start; }
 .rthumb { width: 56px; height: 56px; border-radius: 12px; object-fit: cover; flex-shrink: 0; }

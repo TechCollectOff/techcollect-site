@@ -30,7 +30,9 @@ const router = useRouter()
           <dt>🎂 Ton âge</dt><dd>Seulement pour te placer dans le bon espace (moins de 18 ans ou adultes). Invisible pour les autres.</dd>
           <dt>📦 Tes appareils et photos</dt><dd>Visibles selon ton choix : au grenier (personne), au garage (tes amis), en brocante (ton espace).</dd>
           <dt>📅 Tes jours de connexion</dt><dd>Pour ton WrappedUp du mois, visibles par toi seul.</dd>
-          <dt>💬 Tes messages</dt><dd>Chiffrés de bout en bout et conservés uniquement sur ton appareil.</dd>
+          <dt>💬 Tes messages</dt><dd>Chiffrés de bout en bout et conservés uniquement sur ton appareil. Exception : si un membre de moins de 18 ans appuie sur <b>SOS</b>, il transmet lui-même la conversation au modérateur, qui la conserve pour pouvoir la remettre aux autorités si nécessaire.</dd>
+          <dt>🎬 Tes vidéos de l'Étagère</dt><dd>Visibles par les membres de ton espace. Tu peux les supprimer à tout moment.</dd>
+          <dt>🌐 Ta dernière connexion</dt><dd>Ton adresse IP et un identifiant aléatoire de ton appareil (pas une empreinte, pas un traceur). Ils servent uniquement à bloquer quelqu'un qui met en danger d'autres membres. Personne ne peut les consulter, pas même le modérateur.</dd>
         </dl>
       </section>
 

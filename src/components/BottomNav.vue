@@ -19,6 +19,7 @@ const badge = computed(() => {
 
 const tabs = [
   { path: '/', label: 'Collection', icon: 'M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z' },
+  { path: '/etagere', label: 'Étagère', icon: 'M3 20h18M5 20V9.5M19 20V9.5M4 9.5h16M7.5 4h9a1 1 0 0 1 1 1v4.5h-11V5a1 1 0 0 1 1-1zM11 5.8v2l1.8-1z' },
   { path: '/brocante', label: 'Brocante', icon: 'M5 8h14l-1.2 11.2a1 1 0 0 1-1 .8H7.2a1 1 0 0 1-1-.8zM9 8V6.5a3 3 0 0 1 6 0V8' },
   { path: '/cercle', label: 'Cercle', icon: 'M9 11a3.2 3.2 0 1 0 0-6.4A3.2 3.2 0 0 0 9 11zM3 19.5c.6-3.3 3-5.2 6-5.2s5.4 1.9 6 5.2M16 11a2.8 2.8 0 1 0 0-5.6M17.4 14.6c2 .5 3.3 2.1 3.6 4.9' },
   { path: '/parametres', label: 'Réglages', icon: 'M12 15.2a3.2 3.2 0 1 0 0-6.4 3.2 3.2 0 0 0 0 6.4zM19.4 13.5l1.6 1.2-1.8 3.1-1.9-.7a7 7 0 0 1-1.9 1.1l-.3 2h-3.6l-.3-2a7 7 0 0 1-1.9-1.1l-1.9.7-1.8-3.1 1.6-1.2a7 7 0 0 1 0-2.9L3 9.3l1.8-3.1 1.9.7a7 7 0 0 1 1.9-1.1l.3-2h3.6l.3 2a7 7 0 0 1 1.9 1.1l1.9-.7 1.8 3.1-1.6 1.2a7 7 0 0 1 0 2.9z' },
@@ -191,7 +192,7 @@ onUnmounted(() => { ro?.disconnect(); cancelAnimationFrame(raf) })
 
 <template>
   <nav ref="bar" class="tabbar" :class="{ simple: prefs.reduceGlass, ready }" aria-label="Navigation"
-       :style="barFilter && !prefs.reduceGlass ? { '--bar-refract': `${barFilter} blur(6px) saturate(190%)` } : null"
+       :style="{ '--n': tabs.length, ...(barFilter && !prefs.reduceGlass ? { '--bar-refract': `${barFilter} blur(6px) saturate(190%)` } : {}) }"
        @pointerdown="down" @pointermove="move" @pointerup="up" @pointercancel="cancel" >
     <span ref="pill" class="pill" />
 
@@ -225,7 +226,7 @@ onUnmounted(() => { ro?.disconnect(); cancelAnimationFrame(raf) })
 .tabbar {
   --h: 64px;
   position: fixed; left: 50%; bottom: calc(env(safe-area-inset-bottom) + 12px); transform: translateX(-50%); z-index: 15;
-  width: min(440px, calc(100% - 24px)); height: var(--h); border-radius: 999px;
+  width: min(470px, calc(100% - 20px)); height: var(--h); border-radius: 999px;
   touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none;
   background: var(--tabbar-bg);
   border: 1px solid var(--line);
@@ -240,7 +241,7 @@ onUnmounted(() => { ro?.disconnect(); cancelAnimationFrame(raf) })
 .row { position: absolute; inset: 0; padding: 0 6px; display: flex; }
 .tab {
   flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px;
-  color: var(--text); text-decoration: none; font-size: 0.7rem; font-weight: 600; letter-spacing: 0.01em;
+  color: var(--text); text-decoration: none; font-size: 0.66rem; white-space: nowrap; font-weight: 600; letter-spacing: 0.01em;
   -webkit-tap-highlight-color: transparent; outline: none; cursor: pointer; -webkit-user-drag: none;
 }
 .tab:focus-visible .ic { outline: 2px solid var(--accent-2); outline-offset: 3px; border-radius: 8px; }
@@ -249,7 +250,7 @@ onUnmounted(() => { ro?.disconnect(); cancelAnimationFrame(raf) })
 svg { width: 100%; height: 100%; fill: none; stroke: currentColor; stroke-width: 1.9; stroke-linejoin: round; stroke-linecap: round; }
 .on svg { fill: currentColor; fill-opacity: 0.22; }
 .lensbox {
-  position: absolute; left: 0; top: 2px; height: calc(var(--h) - 6px); width: calc((100% - 12px) / 4); border-radius: 999px;
+  position: absolute; left: 0; top: 2px; height: calc(var(--h) - 6px); width: calc((100% - 12px) / var(--n)); border-radius: 999px;
   overflow: hidden; pointer-events: none; visibility: hidden; z-index: 2; transform-origin: 50% 50%; will-change: transform;
   /* pas de fond ici : le filtre de réfraction ne traite que les icônes (pixels opaques) */
 }
@@ -263,7 +264,7 @@ em {
 
 /* Pastille de l'onglet actif (au repos) */
 .pill {
-  position: absolute; left: 0; top: 6px; height: calc(var(--h) - 14px); width: calc((100% - 12px) / 4); border-radius: 999px;
+  position: absolute; left: 0; top: 6px; height: calc(var(--h) - 14px); width: calc((100% - 12px) / var(--n)); border-radius: 999px;
   background: var(--tab-pill); box-shadow: inset 0 0.5px 0 rgba(255, 255, 255, 0.25);
   will-change: transform;
 }
@@ -271,7 +272,7 @@ em {
 
 /* Lentille de verre (pendant le mouvement) */
 .lens {
-  position: absolute; left: 0; top: 2px; height: calc(var(--h) - 6px); width: calc((100% - 12px) / 4); border-radius: 999px;
+  position: absolute; left: 0; top: 2px; height: calc(var(--h) - 6px); width: calc((100% - 12px) / var(--n)); border-radius: 999px;
   pointer-events: none; visibility: hidden; opacity: 0; z-index: 3; transform-origin: 50% 50%; will-change: transform, opacity;
   background: var(--lens-tint);
   box-shadow:

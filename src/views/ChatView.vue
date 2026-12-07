@@ -3,6 +3,7 @@ import { ref, computed, onMounted, onUnmounted, nextTick, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import Avatar from '../components/Avatar.vue'
 import ReportSheet from '../components/ReportSheet.vue'
+import SosSheet from '../components/SosSheet.vue'
 import { auth, isMinor } from '../lib/auth'
 import { pseudosFor, loadRelations, social, friendStatus } from '../lib/social'
 import { inbox, loadConversation, sendMessage, setActiveChat, syncInbox, clearConversation } from '../lib/messages'
@@ -18,6 +19,7 @@ const sending = ref(false)
 const list = ref(null)
 const confirmClear = ref(false)
 const reporting = ref(false)
+const sos = ref(false)
 const minor = computed(() => isMinor())
 const received = computed(() => messages.value.filter((m) => m.from !== me))
 
@@ -68,6 +70,7 @@ const showDay = (i) => i === 0 || messages.value[i - 1].at.slice(0, 10) !== mess
         <Avatar :name="pseudo" :size="34" />
         <strong>{{ pseudo }}</strong>
       </button>
+      <button v-if="minor" class="sos-btn" title="SOS au modérateur" aria-label="SOS au modérateur" @click="sos = true">SOS</button>
       <button v-if="minor" class="btn ghost small" title="Signaler" aria-label="Signaler cette personne" @click="reporting = true">🚩</button>
       <button class="btn ghost small" @click="clear">{{ confirmClear ? 'Confirmer' : '🗑️' }}</button>
     </header>
@@ -89,6 +92,7 @@ const showDay = (i) => i === 0 || messages.value[i - 1].at.slice(0, 10) !== mess
       </template>
     </main>
 
+    <SosSheet v-if="sos" :target-user="id" :target-name="pseudo" :messages="messages" @close="sos = false" />
     <ReportSheet v-if="reporting" :target-user="id" :target-name="pseudo" :received="received" @close="reporting = false" />
 
     <form class="composer" @submit.prevent="send">
@@ -108,6 +112,11 @@ const showDay = (i) => i === 0 || messages.value[i - 1].at.slice(0, 10) !== mess
   display: flex; align-items: center; gap: 10px; padding: calc(env(safe-area-inset-top) + 10px) 12px 10px;
   background: var(--bar-bg); border-bottom: 1px solid var(--line); backdrop-filter: var(--glass-filter);
 }
+.sos-btn {
+  flex-shrink: 0; border: 0; border-radius: 99px; padding: 8px 14px; cursor: pointer; font: inherit; font-weight: 800; letter-spacing: 0.06em;
+  color: #fff; background: linear-gradient(180deg, #ff5a4f, #d92c22); box-shadow: 0 4px 14px rgba(255, 59, 48, 0.4);
+}
+.sos-btn:active { transform: scale(0.95); }
 .who { flex: 1; display: flex; align-items: center; gap: 10px; background: none; border: 0; color: inherit; font: inherit; cursor: pointer; }
 .warning {
   margin: 10px 12px 0; padding: 10px 12px; border-radius: 12px; font-size: 0.8rem; line-height: 1.4;

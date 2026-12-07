@@ -13,6 +13,7 @@ import ChatView from './views/ChatView.vue'
 import AdminView from './views/AdminView.vue'
 import PrivacyView from './views/PrivacyView.vue'
 import SettingsView from './views/SettingsView.vue'
+import ShelfView from './views/ShelfView.vue'
 
 // Historique en hash (#/) : indispensable sur GitHub Pages, qui ne gère pas les routes côté serveur
 const router = createRouter({
@@ -29,6 +30,7 @@ const router = createRouter({
     { path: '/ami/:id', name: 'friend', component: FriendView, meta: { requiresAuth: true } },
     { path: '/messages/:id', name: 'chat', component: ChatView, meta: { requiresAuth: true } },
     { path: '/admin', name: 'admin', component: AdminView, meta: { requiresAuth: true } },
+    { path: '/etagere', name: 'shelf', component: ShelfView, meta: { requiresAuth: true, tab: true } },
     { path: '/parametres', name: 'settings', component: SettingsView, meta: { requiresAuth: true, tab: true } },
     { path: '/confidentialite', name: 'privacy', component: PrivacyView },
     { path: '/connexion', name: 'auth', component: AuthView },

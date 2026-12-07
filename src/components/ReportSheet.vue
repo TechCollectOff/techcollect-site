@@ -7,6 +7,7 @@ const props = defineProps({
   targetUser: { type: String, required: true },
   targetName: { type: String, default: '' },
   device: { type: Object, default: null },        // post signalé (Brocante)
+  video: { type: Object, default: null },         // vidéo signalée (Étagère)
   received: { type: Array, default: () => [] },   // messages reçus de cette personne (discussion)
 })
 const emit = defineEmits(['close', 'sent'])
@@ -21,7 +22,7 @@ const done = ref(false)
 
 const friend = computed(() => relationWith(props.targetUser))
 const lastReceived = computed(() => props.received.slice(-10))
-const subject = computed(() => (props.device ? `le post « ${props.device.brand ?? ''} ${props.device.model} » de ${props.targetName}` : props.targetName))
+const subject = computed(() => (props.device ? `le post « ${props.device.brand ?? ''} ${props.device.model} » de ${props.targetName}` : props.video ? `la vidéo de ${props.targetName}` : props.targetName))
 
 async function submit() {
   if (!reason.value) { error.value = 'Choisis ce qui ne va pas.'; return }
@@ -31,7 +32,7 @@ async function submit() {
     const quoted = attach.value
       ? lastReceived.value.map((m) => `[${new Date(m.at).toLocaleString('fr-FR')}] ${m.body}`).join('\n')
       : ''
-    await sendReport({ targetUser: props.targetUser, deviceId: props.device?.id ?? null, reason: reason.value, details: details.value, quoted })
+    await sendReport({ targetUser: props.targetUser, deviceId: props.device?.id ?? null, videoId: props.video?.id ?? null, reason: reason.value, details: details.value, quoted })
     if (unfriend.value && friend.value) await removeRelation(friend.value).catch(() => {})
     done.value = true
     emit('sent')
@@ -77,7 +78,7 @@ async function submit() {
       <div v-else class="thanks">
         <span class="big">💚</span>
         <h3>Merci, tu as bien fait.</h3>
-        <p>Un modérateur va regarder très vite.<template v-if="device"> Ce post est déjà caché pour toi.</template></p>
+        <p>Un modérateur va regarder très vite.<template v-if="device || video"> Ce contenu est déjà caché pour toi.</template></p>
         <div class="help">
           <strong>Si ça t'a fait peur ou t'a fait du mal</strong>
           <p>Parles-en à un adulte de confiance : un parent, un prof, l'infirmière scolaire.</p>

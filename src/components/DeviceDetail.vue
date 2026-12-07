@@ -11,7 +11,7 @@ defineEmits(['close'])
 const url = ref(null)
 const events = ref([])
 watchEffect(async () => { url.value = await photoUrl(props.device.photo_path) })
-watchEffect(async () => { events.value = await loadEvents(props.device.id) })
+watchEffect(async () => { events.value = props.device.id ? await loadEvents(props.device.id) : [] })
 
 const rows = computed(() => describeSpecs(props.device.specs))
 const broken = computed(() => brokenParts(props.device.specs))
@@ -84,6 +84,7 @@ const EVENT = {
   display: flex; align-items: flex-end; justify-content: center;
 }
 .sheet {
+  color: var(--text);
   width: 100%; max-width: 560px; max-height: 92dvh; overflow-y: auto;
   background: var(--sheet-bg); border: 1px solid var(--line); border-radius: 28px 28px 0 0;
   backdrop-filter: var(--glass-filter); box-shadow: var(--glass-shadow);

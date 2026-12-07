@@ -1,5 +1,6 @@
 import { reactive } from 'vue'
 import { supabase, PSEUDO_RULE, EMAIL_RULE } from './supabase'
+import { deviceId } from './device'
 
 export const auth = reactive({
   ready: false,
@@ -9,6 +10,8 @@ export const auth = reactive({
   profileLoaded: false,
   birthYear: null,
   ban: null, // { message, banned_at } quand le compte a été banni
+  forbidden: false, // connexion ou appareil banni : accès au site interdit
+  pausedUntil: null, // pause de respiration décidée par le modérateur
   wantSignup: false,
 })
 
@@ -33,6 +36,7 @@ async function loadRole() {
   const data = rows?.[0]
   auth.isAdmin = !!data?.is_admin
   auth.birthYear = data?.birth_year ?? null
+  auth.pausedUntil = data?.paused_until ?? null
   auth.profileLoaded = true
 }
 
@@ -55,17 +59,28 @@ async function fetchBan(params) {
   return data?.[0] ?? null
 }
 
+// Connexion (IP) ou appareil bannis par le modérateur ?
+export async function checkForbidden() {
+  const { data, error } = await supabase.rpc('client_banned', { p_device: deviceId() })
+  if (!error && data === true) {
+    auth.forbidden = true
+    await supabase.auth.signOut({ scope: 'local' }).catch(() => {})
+  }
+  return auth.forbidden
+}
+
 export async function checkBan() {
+  const forbidden = await checkForbidden()
   let userId = auth.session?.user?.id
   if (!userId) { try { userId = localStorage.getItem(LAST_USER) } catch { /* rien */ } }
-  if (!userId) return false
+  if (!userId) return forbidden
   const ban = await fetchBan({ p_user: userId }).catch(() => null)
   if (ban) {
     auth.ban = ban
     await supabase.auth.signOut({ scope: 'local' }).catch(() => {})
     return true
   }
-  return false
+  return forbidden
 }
 
 export function leaveBanScreen() {
@@ -79,12 +94,22 @@ export async function initAuth() {
   applySession(data.session)
   await checkBan()
   auth.ready = true
-  supabase.auth.onAuthStateChange((_event, session) => { applySession(session); if (session) loadRole() })
-  if (auth.session) { recordAppOpen(); loadRole() }
+  supabase.auth.onAuthStateChange((event, session) => {
+    applySession(session)
+    if (session) loadRole()
+    if (event === 'SIGNED_IN') touchClient()
+  })
+  if (auth.session) { recordAppOpen(); loadRole(); touchClient() }
   // Vérifie régulièrement qu'on n'a pas été banni pendant l'utilisation
   setInterval(() => auth.session && checkBan(), 120000)
   document.addEventListener('visibilitychange', () => document.visibilityState === 'visible' && auth.session && checkBan())
 }
+
+// Dernière connexion de ce compte (IP et identifiant d'appareil), utilisée seulement pour bannir
+export async function touchClient() {
+  try { await supabase.rpc('touch_client', { p_device: deviceId() }) } catch { /* rien */ }
+}
+export const reloadProfile = loadRole
 
 // Une ligne par jour d'ouverture, pour le WrappedUp du mois
 export async function recordAppOpen() {
