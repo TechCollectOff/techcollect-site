@@ -71,16 +71,30 @@ function observe() {
   feed.value?.querySelectorAll('.item').forEach((el) => io.observe(el))
 }
 // Télécharge la vidéo seulement quand elle est à l'écran (économise le quota mensuel)
+const unavailable = ref({})
 async function load1(id) {
   const v = videos.value.find((x) => x.id === id)
   if (!v || urls.value[id] === false) return
   urls.value[id] = false // en cours
-  const r = await openVideo(v.id, v.video_path)
-  if (r.quota) { quota.value = true; urls.value[id] = null; return }
-  if (r.gone) { videos.value = videos.value.filter((x) => x.id !== id); return }
-  urls.value[id] = r.url ?? null
+  unavailable.value[id] = false
+  try {
+    const r = await openVideo(v.id, v.video_path)
+    if (r.quota) { quota.value = true; urls.value[id] = null; return }
+    if (r.gone) { videos.value = videos.value.filter((x) => x.id !== id); return }
+    urls.value[id] = r.url ?? null
+    if (!r.url) unavailable.value[id] = true
+  } catch {
+    urls.value[id] = null
+    unavailable.value[id] = true
+  }
   await nextTick()
   feed.value?.querySelector(`.item[data-id="${id}"] video`)?.play().catch(() => {})
+}
+function retry(v) {
+  failed.value[v.id] = false
+  unavailable.value[v.id] = false
+  urls.value[v.id] = null
+  load1(v.id)
 }
 onMounted(() => { load(); cleanupShelf() })
 onUnmounted(() => io?.disconnect())
@@ -158,10 +172,14 @@ const ago = (iso) => {
 
       <section v-for="v in videos" :key="v.id" class="item" :data-id="v.id" @click="toggle">
         <video v-if="urls[v.id]" :src="urls[v.id]" :poster="posters[v.id]" :muted="muted" loop playsinline preload="auto"
-               @error="failed[v.id] = true" />
+               @error="failed[v.id] = true" @loadeddata="failed[v.id] = false" />
         <img v-else-if="posters[v.id]" :src="posters[v.id]" class="poster" alt="" />
+        <span v-if="urls[v.id] === false" class="spinner" aria-label="Chargement" />
         <p v-if="quota && !urls[v.id]" class="cant">⏸️ Les vidéos font une pause jusqu'au 1er du mois : le quota mensuel de TechCollect est atteint. Les miniatures restent visibles.</p>
-        <p v-if="failed[v.id]" class="cant">Cette vidéo ne se lit pas sur ce navigateur : son format n'est pas compatible.</p>
+        <div v-if="failed[v.id] || unavailable[v.id]" class="cant" @click.stop>
+          <p>{{ failed[v.id] ? "Cette vidéo ne se lit pas sur ce navigateur." : "La vidéo n'a pas pu être chargée." }}</p>
+          <button class="btn small" @click="retry(v)">↻ Réessayer</button>
+        </div>
 
         <div class="side" @click.stop>
           <button class="act" :class="{ on: likes[v.id]?.mine }" aria-label="J'aime" @click="like(v)">
@@ -208,6 +226,9 @@ const ago = (iso) => {
 .item { position: relative; height: 100dvh; scroll-snap-align: start; scroll-snap-stop: always; display: flex; align-items: center; justify-content: center; background: #000; }
 .item video, .poster { width: 100%; height: 100%; object-fit: contain; }
 @media (max-width: 600px) { .item video, .poster { object-fit: cover; } }
+.spinner { position: absolute; top: 50%; left: 50%; width: 44px; height: 44px; margin: -22px; border-radius: 50%; border: 4px solid rgba(255, 255, 255, 0.25); border-top-color: #fff; animation: spin 0.9s linear infinite; }
+@keyframes spin { to { transform: rotate(360deg); } }
+.cant p { margin: 0 0 8px; }
 .cant { position: absolute; top: 40%; left: 20px; right: 20px; text-align: center; background: rgba(0, 0, 0, 0.6); padding: 12px; border-radius: 14px; font-size: 0.88rem; }
 .side { position: absolute; right: 10px; bottom: calc(env(safe-area-inset-bottom) + 110px); display: flex; flex-direction: column; gap: 14px; align-items: center; z-index: 2; }
 .act { background: rgba(0, 0, 0, 0.25); border: 1px solid rgba(255, 255, 255, 0.25); border-radius: 50%; width: 50px; height: 50px; display: flex; flex-direction: column; align-items: center; justify-content: center; color: #fff; cursor: pointer; backdrop-filter: blur(8px); font: inherit; }

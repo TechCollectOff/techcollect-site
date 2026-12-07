@@ -1,6 +1,6 @@
 <script setup>
 import { ref, onMounted, onUnmounted, computed } from 'vue'
-import { inspectVideo, publishVideo, compressVideo, canCompress, MAX_SECONDS, MAX_BYTES, MAX_SOURCE_BYTES, TTL_HOURS } from '../lib/shelf'
+import { inspectVideo, publishVideo, compressVideo, canCompress, checkVideo, MAX_SECONDS, MAX_BYTES, MAX_SOURCE_BYTES, TTL_HOURS } from '../lib/shelf'
 import { loadAllDevices } from '../lib/devices'
 import { isMinor } from '../lib/auth'
 import { CATEGORIES } from '../data/catalog'
@@ -54,10 +54,20 @@ async function publish() {
     let out = file.value
     if (canCompress()) {
       step.value = 'Compression de la vidéo… garde cet écran ouvert'
-      const c = await compressVideo(file.value, { audioContext: ac, onProgress: (p) => (progress.value = p) })
-      // On garde le plus léger des deux (une vidéo déjà très légère peut grossir)
-      out = c.blob.size < file.value.size ? c.blob : file.value
-      result.value = `${mb(file.value.size)} Mo → ${mb(out.size)} Mo`
+      let c = null
+      try { c = await compressVideo(file.value, { audioContext: ac, onProgress: (p) => (progress.value = p) }) } catch (err) {
+        if (file.value.size > MAX_BYTES) throw err
+      }
+      if (c) {
+        // Vérifie que la vidéo compressée se lit et n'est pas noire avant de l'envoyer
+        step.value = 'Vérification…'
+        const check = await checkVideo(c.blob, info.value.stats)
+        if (check.ok && c.blob.size < file.value.size) out = c.blob
+        else if (!check.ok && file.value.size > MAX_BYTES) {
+          throw new Error("La compression n'a pas fonctionné sur ce navigateur et la vidéo d'origine est trop lourde. Essaie avec Chrome ou Safari à jour, ou une vidéo plus courte.")
+        }
+      }
+      result.value = out === file.value ? `vidéo d'origine conservée (${mb(out.size)} Mo)` : `${mb(file.value.size)} Mo → ${mb(out.size)} Mo`
     }
     if (out.size > MAX_BYTES) throw new Error(`Vidéo trop lourde (${mb(out.size)} Mo) : 20 Mo maximum. Raccourcis-la.`)
     step.value = 'Envoi…'

@@ -13,50 +13,113 @@ const urlCache = new Map()
 export async function signedUrl(path) {
   if (!path) return null
   if (urlCache.has(path)) return urlCache.get(path)
-  const { data } = await supabase.storage.from('videos').createSignedUrl(path, 3600)
-  const url = data?.signedUrl ?? null
-  if (url) urlCache.set(path, url)
-  return url
+  try {
+    const { data } = await supabase.storage.from('videos').createSignedUrl(path, 3600)
+    const url = data?.signedUrl ?? null
+    if (url) { urlCache.set(path, url); setTimeout(() => urlCache.delete(path), 50 * 60 * 1000) } // lien valable 1 h
+    return url
+  } catch { return null }
 }
 
 // ---------- Compression dans le navigateur ----------
 // La vidéo est rejouée dans une toile de 480 × 854 maximum et réenregistrée à ~800 kbit/s :
 // environ 6 Mo pour 60 s au lieu de 50 à 150 Mo. En MP4 (H.264) quand le navigateur sait le faire,
 // ce qui rend aussi lisibles partout les vidéos HEVC de l'iPhone. Prend autant de temps que la vidéo dure.
+// Le résultat est vérifié (images non noires) : en cas de doute, on garde la vidéo d'origine si elle est assez légère.
 const OUT_TYPES = ['video/mp4;codecs=avc1.42E01E,mp4a.40.2', 'video/mp4;codecs=avc1,mp4a.40.2', 'video/mp4;codecs=avc1.42E01E,opus', 'video/mp4;codecs=avc1', 'video/mp4', 'video/webm;codecs=vp9,opus', 'video/webm;codecs=vp8,opus', 'video/webm']
 export function canCompress() {
   return typeof MediaRecorder !== 'undefined' && !!HTMLCanvasElement.prototype.captureStream && OUT_TYPES.some((t) => MediaRecorder.isTypeSupported(t))
 }
+
+// Sur iPhone, une vidéo ou une toile hors de la page peut ne produire que des images noires :
+// on les accroche à la page, minuscules et invisibles, le temps du traitement.
+function attach(el) {
+  Object.assign(el.style, { position: 'fixed', right: '0', bottom: '0', width: '2px', height: '2px', opacity: '0.01', pointerEvents: 'none', zIndex: '-1' })
+  document.body.appendChild(el)
+  return el
+}
+function makeVideo(src) {
+  const v = document.createElement('video')
+  v.setAttribute('playsinline', '')
+  v.playsInline = true
+  v.preload = 'auto'
+  v.src = src
+  return attach(v)
+}
+
+// Luminosité et contraste d'une image de la vidéo (pour repérer une vidéo toute noire)
+function frameStats(v) {
+  const c = document.createElement('canvas')
+  c.width = 32
+  c.height = 32
+  const ctx = c.getContext('2d', { willReadFrequently: true })
+  ctx.drawImage(v, 0, 0, 32, 32)
+  const d = ctx.getImageData(0, 0, 32, 32).data
+  let sum = 0, sum2 = 0
+  for (let i = 0; i < d.length; i += 4) { const y = (d[i] + d[i + 1] + d[i + 2]) / 3; sum += y; sum2 += y * y }
+  const n = d.length / 4
+  const mean = sum / n
+  return { mean, std: Math.sqrt(Math.max(0, sum2 / n - mean * mean)) }
+}
+
+// Vérifie qu'un fichier vidéo se lit et n'est pas noir (sauf si l'original l'était aussi)
+export function checkVideo(blob, reference = null) {
+  return new Promise((resolve) => {
+    const url = URL.createObjectURL(blob)
+    const v = makeVideo(url)
+    v.muted = true
+    let done = false
+    const end = (ok, why) => { if (done) return; done = true; clearTimeout(t); URL.revokeObjectURL(url); v.remove(); resolve({ ok, why }) }
+    const t = setTimeout(() => end(false, 'illisible'), 15000)
+    v.onerror = () => end(false, 'illisible')
+    v.onloadeddata = () => { v.currentTime = Math.min(1, (Number.isFinite(v.duration) ? v.duration : 2) / 2) }
+    v.onseeked = () => {
+      try {
+        const s = frameStats(v)
+        const black = s.mean < 12 && s.std < 4
+        if (black && !(reference && reference.mean < 12)) return end(false, 'noire')
+        end(true)
+      } catch { end(true) } // lecture impossible du contenu : on ne bloque pas
+    }
+  })
+}
+
 export function compressVideo(file, { onProgress, audioContext } = {}) {
   return new Promise((resolve, reject) => {
     const mimeType = OUT_TYPES.find((t) => MediaRecorder.isTypeSupported(t))
     const url = URL.createObjectURL(file)
-    const v = document.createElement('video')
-    v.src = url
-    v.playsInline = true
-    v.preload = 'auto'
-    let rec, raf, done = false
+    const v = makeVideo(url)
+    // Débloque la lecture pendant l'appui sur « Publier » (obligatoire sur iPhone pour une vidéo avec du son)
+    const unlocked = v.play().then(() => { v.pause(); v.currentTime = 0 }).catch(() => { v.muted = true })
+    let rec, raf, watchdog, canvas, done = false
+    let last = -1, still = 0
     const finish = (err, out) => {
       if (done) return
       done = true
       cancelAnimationFrame(raf)
+      clearInterval(watchdog)
       URL.revokeObjectURL(url)
       v.pause()
+      v.remove()
+      canvas?.remove()
       err ? reject(err) : resolve(out)
     }
     v.onerror = () => finish(new Error('Cette vidéo ne peut pas être lue par ton navigateur.'))
-    v.onloadedmetadata = () => {
+    const start = async () => {
+      await unlocked
       const scale = Math.min(1, 854 / Math.max(v.videoWidth, v.videoHeight))
       const w = Math.round((v.videoWidth * scale) / 2) * 2
       const h = Math.round((v.videoHeight * scale) / 2) * 2
-      const canvas = document.createElement('canvas')
+      canvas = attach(document.createElement('canvas'))
       canvas.width = w
       canvas.height = h
       const ctx = canvas.getContext('2d')
+      ctx.fillStyle = '#000'
+      ctx.fillRect(0, 0, w, h)
       const stream = canvas.captureStream(30)
       // Le son passe par l'audio du navigateur, sans sortir des haut-parleurs
       try {
-        if (audioContext) {
+        if (audioContext && !v.muted) {
           const src = audioContext.createMediaElementSource(v)
           const dest = audioContext.createMediaStreamDestination()
           src.connect(dest)
@@ -70,14 +133,24 @@ export function compressVideo(file, { onProgress, audioContext } = {}) {
       rec.ondataavailable = (e) => e.data.size && chunks.push(e.data)
       rec.onstop = () => finish(null, { blob: new Blob(chunks, { type: mimeType.split(';')[0] }), width: w, height: h })
       const draw = () => {
-        ctx.drawImage(v, 0, 0, w, h)
+        if (v.readyState >= 2) ctx.drawImage(v, 0, 0, w, h)
         onProgress?.(Math.min(1, v.currentTime / (v.duration || 1)))
-        if (!v.ended) raf = requestAnimationFrame(draw)
+        if (!v.ended && !done) raf = requestAnimationFrame(draw)
       }
       v.onended = () => { ctx.drawImage(v, 0, 0, w, h); setTimeout(() => rec.state !== 'inactive' && rec.stop(), 150) }
+      // Si la lecture se bloque (écran verrouillé, appli en arrière-plan), on abandonne proprement
+      watchdog = setInterval(() => {
+        if (v.currentTime === last && !v.ended) still++
+        else still = 0
+        last = v.currentTime
+        if (still >= 8) { try { rec.state !== 'inactive' && rec.stop() } catch { /* rien */ } finish(new Error("La préparation s'est arrêtée (écran verrouillé ou appli quittée ?). Réessaie en gardant l'écran allumé.")) }
+      }, 1000)
       rec.start(1000)
+      v.currentTime = 0
       v.play().then(draw).catch(() => finish(new Error('Impossible de lancer la vidéo pour la préparer.')))
     }
+    if (v.readyState >= 1) start()
+    else v.onloadedmetadata = start
   })
 }
 
@@ -94,12 +167,9 @@ export async function shelfFeed(before = null, limit = 10) {
 export function inspectVideo(file) {
   return new Promise((resolve, reject) => {
     const url = URL.createObjectURL(file)
-    const v = document.createElement('video')
-    v.preload = 'metadata'
+    const v = makeVideo(url)
     v.muted = true
-    v.playsInline = true
-    v.src = url
-    const fail = () => { URL.revokeObjectURL(url); reject(new Error("Cette vidéo ne peut pas être lue par ton navigateur. Essaie un fichier MP4.")) }
+    const fail = () => { URL.revokeObjectURL(url); v.remove(); reject(new Error("Cette vidéo ne peut pas être lue par ton navigateur. Essaie un fichier MP4.")) }
     v.onerror = fail
     v.onloadedmetadata = () => {
       const duration = v.duration
@@ -113,7 +183,10 @@ export function inspectVideo(file) {
       c.width = w
       c.height = h
       c.getContext('2d').drawImage(v, 0, 0, w, h)
-      c.toBlob((poster) => { URL.revokeObjectURL(url); resolve({ duration: v.duration, poster, width: v.videoWidth, height: v.videoHeight }) }, 'image/jpeg', 0.7)
+      let stats = null
+      try { stats = frameStats(v) } catch { /* rien */ }
+      const duration = v.duration
+      c.toBlob((poster) => { URL.revokeObjectURL(url); v.remove(); resolve({ duration, poster, stats, width: v.videoWidth, height: v.videoHeight }) }, 'image/jpeg', 0.7)
     }
   })
 }
@@ -144,11 +217,16 @@ export async function publishVideo({ file, poster, duration, caption, deviceId }
 
 // Autorisation de télécharger une vidéo (compte la vue et le quota du mois), puis lien signé
 export async function openVideo(id, path) {
-  const { data, error } = await supabase.rpc('shelf_open', { p_video: id })
-  if (error) return { error: true }
+  let data = 'ok'
+  try {
+    const r = await supabase.rpc('shelf_open', { p_video: id })
+    // Fonction absente (script 010 pas encore lancé) ou souci passager : on tente quand même le lien
+    if (!r.error) data = r.data
+  } catch { /* réseau : on tente quand même */ }
   if (data === 'quota') return { quota: true }
-  if (data !== 'ok') return { gone: true }
-  return { url: await signedUrl(path) }
+  if (data === 'absent') return { gone: true }
+  const url = await signedUrl(path)
+  return url ? { url } : { error: true }
 }
 export async function viewCounts(ids) {
   if (!ids.length) return {}
