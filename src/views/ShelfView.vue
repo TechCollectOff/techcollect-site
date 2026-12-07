@@ -1,4 +1,5 @@
 <script setup>
+import MorphTransition from '../components/MorphTransition.vue'
 // Étagère : présentations d'objets en vidéo courte, une par écran, qu'on fait défiler vers le haut.
 import { ref, computed, onMounted, onUnmounted, nextTick } from 'vue'
 import { useRouter } from 'vue-router'
@@ -188,9 +189,11 @@ const ago = (iso) => {
           <button class="act" :aria-label="muted ? 'Activer le son' : 'Couper le son'" @click="muted = !muted"><span>{{ muted ? '🔇' : '🔊' }}</span></button>
           <button v-if="minor && v.user_id !== me" class="act" aria-label="Signaler cette vidéo" @click="reporting = v"><span>🚩</span></button>
           <button v-if="v.user_id === me || auth.isAdmin" class="act" aria-label="Options" @click="menu = menu === v.id ? null : v.id"><span>⋯</span></button>
+          <Transition name="tc-pop">
           <div v-if="menu === v.id" class="menu">
             <button class="btn small danger" @click="remove(v)">{{ confirmDel === v.id ? 'Confirmer la suppression' : '🗑️ Supprimer la vidéo' }}</button>
           </div>
+          </Transition>
         </div>
 
         <div class="info" @click.stop>
@@ -204,10 +207,16 @@ const ago = (iso) => {
       </section>
     </main>
 
-    <ShelfUpload v-if="uploading" @close="uploading = false" @published="published" />
-    <DeviceDetail v-if="detail" :device="detail" @close="detail = null" />
-    <ReportSheet v-if="reporting" :target-user="reporting.user_id" :target-name="names[reporting.user_id]" :video="reporting"
-                 @sent="videos = videos.filter((x) => x.id !== reporting.id)" @close="reporting = null" />
+    <MorphTransition>
+      <ShelfUpload v-if="uploading" @close="uploading = false" @published="published" />
+    </MorphTransition>
+    <MorphTransition>
+      <DeviceDetail v-if="detail" :device="detail" @close="detail = null" />
+    </MorphTransition>
+    <MorphTransition>
+      <ReportSheet v-if="reporting" :target-user="reporting.user_id" :target-name="names[reporting.user_id]" :video="reporting"
+                   @sent="videos = videos.filter((x) => x.id !== reporting.id)" @close="reporting = null" />
+    </MorphTransition>
   </div>
 </template>
 

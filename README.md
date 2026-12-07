@@ -26,7 +26,7 @@ npm run dev
 ```
 
 ## Base de données
-Scripts à lancer dans l'ordre dans Supabase (SQL Editor) : `schema.sql`, puis `002` à `010`.
+Scripts à lancer dans l'ordre dans Supabase (SQL Editor) : `schema.sql`, puis `002` à `011`.
 
 ## Déploiement
 GitHub Pages publie le dossier `docs/` de la branche `main` (Settings > Pages > Deploy from a branch > `main` / `/docs`).

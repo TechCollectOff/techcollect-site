@@ -60,9 +60,17 @@ export async function sendMessage(friendId, body) {
   const text = body.trim()
   if (!text) return
   const sealed = await encryptFor(friendId, text)
-  const { data, error } = await supabase.from('messages').insert({ recipient: friendId, body: sealed }).select('id, created_at').single()
-  if (error) throw new Error(error.message.includes('trop de messages') ? 'Trop de messages, patiente une minute.' : "Le message n'a pas pu être envoyé. Vous devez être amis.")
-  append(friendId, { id: data.id, from: me(), body: text, at: data.created_at, secure: true })
+  // Pas de relecture après l'envoi : seul le destinataire a le droit de lire le message sur le serveur
+  // (demander « .select() » ici faisait refuser tout l'envoi, même entre amis).
+  const { error } = await supabase.from('messages').insert({ recipient: friendId, body: sealed })
+  if (error) {
+    const msg = error.message || ''
+    if (msg.includes('trop de messages')) throw new Error('Trop de messages, patiente une minute.')
+    if (/row-level security|policy/i.test(msg)) throw new Error("Le message n'a pas pu être envoyé : vous n'êtes plus amis, ou vous n'êtes pas dans le même espace d'âge.")
+    throw new Error("Le message n'a pas pu être envoyé. Vérifie ta connexion.")
+  }
+  const id = crypto.randomUUID?.() ?? `local-${Date.now()}-${Math.random().toString(36).slice(2)}`
+  append(friendId, { id, from: me(), body: text, at: new Date().toISOString(), secure: true })
 }
 
 export function clearConversation(friendId) {

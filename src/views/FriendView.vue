@@ -1,4 +1,5 @@
 <script setup>
+import MorphTransition from '../components/MorphTransition.vue'
 import { ref, computed, onMounted } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import Avatar from '../components/Avatar.vue'
@@ -68,8 +69,12 @@ const euro = (n) => Number(n || 0).toLocaleString('fr-FR', { style: 'currency', 
         </div>
       </template>
     </main>
-    <DeviceDetail v-if="selected" :device="selected" @close="selected = null" />
-    <ReportSheet v-if="reporting" :target-user="id" :target-name="pseudo" @close="reporting = false" />
+    <MorphTransition>
+      <DeviceDetail v-if="selected" :device="selected" @close="selected = null" />
+    </MorphTransition>
+    <MorphTransition>
+      <ReportSheet v-if="reporting" :target-user="id" :target-name="pseudo" @close="reporting = false" />
+    </MorphTransition>
   </div>
 </template>
 

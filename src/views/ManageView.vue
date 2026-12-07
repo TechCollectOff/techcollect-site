@@ -1,4 +1,5 @@
 <script setup>
+import MorphTransition from '../components/MorphTransition.vue'
 import { ref, computed, onMounted } from 'vue'
 import { useRouter } from 'vue-router'
 import DeviceDetail from '../components/DeviceDetail.vue'
@@ -167,29 +168,31 @@ async function remove() {
       </ul>
     </main>
 
-    <DeviceDetail v-if="selected" :device="selected" @close="selected = null">
-      <div class="manage">
-        <span class="muted vis-label">Qui peut le voir ?</span>
-        <VisibilityPicker :model-value="selected.visibility" @update:model-value="setVisibility" />
-        <label class="btn photo-btn">
-          📷 Changer la photo
-          <input type="file" accept="image/*" hidden :disabled="busy" @change="onPhoto" />
-        </label>
-        <button class="btn" :disabled="busy" @click="router.push({ path: '/changements', query: { device: selected.id } })">🛠️ Déclarer un changement</button>
-        <label class="notes">Notes
-          <textarea v-model="notes" rows="2" />
-        </label>
-        <button class="btn small" :disabled="busy" @click="saveNotes">Enregistrer les notes</button>
-        <div class="line">
-          <button class="btn small" :disabled="busy" @click="toggleSold">{{ selected.status === 'sold' ? '↩️ Remettre en collection' : '💸 Marquer comme vendu' }}</button>
-          <button class="btn small" :disabled="busy" @click="recompute">🔄 Recalculer l'estimation</button>
+    <MorphTransition>
+      <DeviceDetail v-if="selected" :device="selected" @close="selected = null">
+        <div class="manage">
+          <span class="muted vis-label">Qui peut le voir ?</span>
+          <VisibilityPicker :model-value="selected.visibility" @update:model-value="setVisibility" />
+          <label class="btn photo-btn">
+            📷 Changer la photo
+            <input type="file" accept="image/*" hidden :disabled="busy" @change="onPhoto" />
+          </label>
+          <button class="btn" :disabled="busy" @click="router.push({ path: '/changements', query: { device: selected.id } })">🛠️ Déclarer un changement</button>
+          <label class="notes">Notes
+            <textarea v-model="notes" rows="2" />
+          </label>
+          <button class="btn small" :disabled="busy" @click="saveNotes">Enregistrer les notes</button>
+          <div class="line">
+            <button class="btn small" :disabled="busy" @click="toggleSold">{{ selected.status === 'sold' ? '↩️ Remettre en collection' : '💸 Marquer comme vendu' }}</button>
+            <button class="btn small" :disabled="busy" @click="recompute">🔄 Recalculer l'estimation</button>
+          </div>
+          <button class="btn danger" :disabled="busy" @click="remove">
+            {{ confirmDelete ? 'Confirmer la suppression définitive' : '🗑️ Supprimer cet appareil' }}
+          </button>
+          <p v-if="message" class="muted msg">{{ message }}</p>
         </div>
-        <button class="btn danger" :disabled="busy" @click="remove">
-          {{ confirmDelete ? 'Confirmer la suppression définitive' : '🗑️ Supprimer cet appareil' }}
-        </button>
-        <p v-if="message" class="muted msg">{{ message }}</p>
-      </div>
-    </DeviceDetail>
+      </DeviceDetail>
+    </MorphTransition>
   </div>
 </template>
 

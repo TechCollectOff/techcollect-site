@@ -1,4 +1,5 @@
 <script setup>
+import MorphTransition from '../components/MorphTransition.vue'
 import { ref, computed, onMounted } from 'vue'
 import { useRouter, useRoute } from 'vue-router'
 import Avatar from '../components/Avatar.vue'
@@ -24,6 +25,7 @@ const target = ref(null)   // utilisateur en cours de bannissement
 const message = ref('')
 const confirm = ref(false)
 const busy = ref(false)
+const banDevice = ref(true)
 const notice = ref('')
 
 // ---------- SOS des moins de 18 ans ----------
@@ -63,7 +65,9 @@ const pause = (a) => sosAct(a, () => pauseAccount(a.reporter, 30), `pause de 30 
 async function banFromSos(a) {
   if (!sosBanMsg.value.trim()) { sosError.value = 'Écris le message qui s\'affichera sur son écran.'; return }
   if (!sosBanConfirm.value) { sosBanConfirm.value = true; return }
-  await sosAct(a, () => banClient(a.target_user, sosBanMsg.value.trim()), `${a.target_pseudo} banni (IP + appareil, compte supprimé)`)
+  let summary = ''
+  await sosAct(a, async () => { summary = await banClient(a.target_user, sosBanMsg.value.trim()) }, `${a.target_pseudo} banni`)
+  if (summary) { await logSos(a, summary).catch(() => {}); notice.value = `${a.target_pseudo} : ${summary}.` }
   a.target_user = null
   sosBan.value = null
   sosBanConfirm.value = false
@@ -195,8 +199,14 @@ async function doBan() {
   if (!confirm.value) { confirm.value = true; return }
   busy.value = true
   try {
-    await banUser(target.value.id, message.value.trim())
-    notice.value = `${target.value.pseudo} a été banni. Son compte et toutes ses données ont été supprimés.`
+    if (banDevice.value) {
+      const summary = await banClient(target.value.id, message.value.trim())
+      notice.value = `${target.value.pseudo} a été banni. ${summary}.`
+      banned.value = await listBannedClients()
+    } else {
+      await banUser(target.value.id, message.value.trim())
+      notice.value = `${target.value.pseudo} a été banni. Son compte et toutes ses données ont été supprimés.`
+    }
     target.value = null
     await load()
   } catch (e) { notice.value = e.message } finally { busy.value = false }
@@ -363,27 +373,30 @@ const date = (iso) => new Date(iso).toLocaleDateString('fr-FR', { day: 'numeric'
     </main>
 
     <!-- Fenêtre de bannissement -->
-    <div v-if="target" class="overlay" @click.self="target = null">
-      <form class="sheet card" @submit.prevent="doBan">
-        <h3>Bannir {{ target.pseudo }}</h3>
-        <p class="warn">
-          ⚠️ Son compte, sa collection ({{ target.devices }} appareil{{ target.devices > 1 ? 's' : '' }}), ses photos, ses posts en brocante,
-          ses likes, ses amis et ses messages seront <strong>définitivement supprimés</strong>.
-          Il pourra recréer un compte, même avec la même adresse mail.
-        </p>
-        <label>Message affiché sur son écran de bannissement
-          <textarea v-model="message" rows="4" maxlength="1000" placeholder="Explique la raison du bannissement…" />
-        </label>
-        <div class="templates">
-          <button v-for="t in TEMPLATES" :key="t" type="button" @click="message = t">{{ t }}</button>
-        </div>
-        <p v-if="notice" class="error">{{ notice }}</p>
-        <button class="btn danger-fill" :disabled="busy">
-          {{ busy ? 'Bannissement…' : confirm ? `Confirmer : bannir ${target.pseudo} et tout supprimer` : `Bannir ${target.pseudo}` }}
-        </button>
-        <button type="button" class="btn ghost" :disabled="busy" @click="target = null">Annuler</button>
-      </form>
-    </div>
+    <MorphTransition>
+      <div v-if="target" class="overlay" @click.self="target = null">
+        <form class="sheet card" @submit.prevent="doBan">
+          <h3>Bannir {{ target.pseudo }}</h3>
+          <p class="warn">
+            ⚠️ Son compte, sa collection ({{ target.devices }} appareil{{ target.devices > 1 ? 's' : '' }}), ses photos, ses posts en brocante,
+            ses likes, ses amis et ses messages seront <strong>définitivement supprimés</strong>.
+            Il pourra recréer un compte, même avec la même adresse mail.
+          </p>
+          <label>Message affiché sur son écran de bannissement
+            <textarea v-model="message" rows="4" maxlength="1000" placeholder="Explique la raison du bannissement…" />
+          </label>
+          <label class="check"><input v-model="banDevice" type="checkbox" /> <span>Bloquer aussi sa connexion (IP) et son appareil, définitivement <small class="muted">(jamais les tiens ; débloquable plus bas)</small></span></label>
+          <div class="templates">
+            <button v-for="t in TEMPLATES" :key="t" type="button" @click="message = t">{{ t }}</button>
+          </div>
+          <p v-if="notice" class="error">{{ notice }}</p>
+          <button class="btn danger-fill" :disabled="busy">
+            {{ busy ? 'Bannissement…' : confirm ? `Confirmer : bannir ${target.pseudo} et tout supprimer` : `Bannir ${target.pseudo}` }}
+          </button>
+          <button type="button" class="btn ghost" :disabled="busy" @click="target = null">Annuler</button>
+        </form>
+      </div>
+    </MorphTransition>
   </div>
 </template>
 
@@ -401,6 +414,8 @@ const date = (iso) => new Date(iso).toLocaleDateString('fr-FR', { day: 'numeric'
 .gauge .bar i { display: block; height: 100%; }
 .gauge .ph { background: var(--accent); }
 .gauge .vi { background: var(--accent-2); }
+.check { flex-direction: row; align-items: flex-start; gap: 10px; color: var(--text); font-size: 0.88rem; }
+.check input { width: 20px; height: 20px; margin-top: 1px; accent-color: var(--danger); }
 .guide { font-size: 0.86rem; line-height: 1.45; border-color: rgba(255, 59, 48, 0.4); margin-bottom: 10px; }
 .guide a { color: var(--accent-2); font-weight: 700; }
 .sos { display: flex; flex-direction: column; gap: 8px; margin-bottom: 10px; border-color: rgba(255, 59, 48, 0.45); }

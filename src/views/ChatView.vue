@@ -1,4 +1,5 @@
 <script setup>
+import MorphTransition from '../components/MorphTransition.vue'
 import { ref, computed, onMounted, onUnmounted, nextTick, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import Avatar from '../components/Avatar.vue'
@@ -92,8 +93,12 @@ const showDay = (i) => i === 0 || messages.value[i - 1].at.slice(0, 10) !== mess
       </template>
     </main>
 
-    <SosSheet v-if="sos" :target-user="id" :target-name="pseudo" :messages="messages" @close="sos = false" />
-    <ReportSheet v-if="reporting" :target-user="id" :target-name="pseudo" :received="received" @close="reporting = false" />
+    <MorphTransition>
+      <SosSheet v-if="sos" :target-user="id" :target-name="pseudo" :messages="messages" @close="sos = false" />
+    </MorphTransition>
+    <MorphTransition>
+      <ReportSheet v-if="reporting" :target-user="id" :target-name="pseudo" :received="received" @close="reporting = false" />
+    </MorphTransition>
 
     <form class="composer" @submit.prevent="send">
       <p v-if="error" class="error">{{ error }}</p>

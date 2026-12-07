@@ -263,3 +263,54 @@ html.opaque .page-veil { display: none; }
   .page-in, .page-veil { animation: none; }
   .page-veil { display: none; }
 }
+
+/* ---------- Appui sur les boutons : enfoncement, reflet qui suit le doigt, rebond ---------- */
+:is(button, .btn, a.btn, label.btn):not(.tabbar *) {
+  transition: transform 0.5s cubic-bezier(0.25, 1.7, 0.45, 1), box-shadow 0.2s ease, opacity 0.15s, filter 0.15s;
+}
+:is(button, .btn, label.btn).tc-press:not(.tabbar *):not(:disabled) {
+  transform: scale(0.93);
+  transition: transform 0.12s ease-out, box-shadow 0.2s ease, opacity 0.15s;
+}
+/* Reflet de verre à l'endroit du doigt */
+:is(.btn, .refresh, .add, .act, .x, .sos-btn, .close, .chip, .reason)::before {
+  content: ''; position: absolute; inset: 0; border-radius: inherit; pointer-events: none;
+  background: radial-gradient(circle at var(--px, 50%) var(--py, 50%), rgba(255, 255, 255, 0.6), rgba(255, 255, 255, 0) 60%);
+  opacity: 0; transition: opacity 0.5s ease; mix-blend-mode: soft-light;
+}
+:is(.btn, .refresh, .add, .act, .x, .sos-btn, .close, .chip, .reason) { position: relative; }
+:is(.btn, .refresh, .add, .act, .x, .sos-btn, .close, .chip, .reason).tc-press::before { opacity: 1; transition: opacity 0.06s; }
+html.dark :is(.btn, .refresh, .add, .act, .x, .sos-btn, .close, .chip, .reason)::before { mix-blend-mode: screen; background: radial-gradient(circle at var(--px, 50%) var(--py, 50%), rgba(255, 255, 255, 0.28), rgba(255, 255, 255, 0) 60%); }
+html.opaque :is(.btn, .refresh, .add, .act, .x, .sos-btn, .close, .chip, .reason)::before { display: none; }
+
+/* ---------- Petits menus qui s'ouvrent sous un bouton ---------- */
+.tc-pop-enter-active { transition: opacity 0.28s ease, transform 0.42s cubic-bezier(0.2, 0.9, 0.2, 1.05), filter 0.3s ease; transform-origin: top right; }
+.tc-pop-leave-active { transition: opacity 0.18s ease, transform 0.22s ease-in, filter 0.2s ease; transform-origin: top right; }
+.tc-pop-enter-from, .tc-pop-leave-to { opacity: 0; transform: scale(0.85) translateY(-6px); filter: blur(6px); }
+
+/* ---------- Apparition des cartes ---------- */
+.grid > .device, .feed > .post, .list > li { animation: tc-rise 0.45s cubic-bezier(0.2, 0.8, 0.2, 1) both; }
+.grid > .device:nth-child(2), .feed > .post:nth-child(3), .list > li:nth-child(2) { animation-delay: 0.04s; }
+.grid > .device:nth-child(3), .feed > .post:nth-child(4), .list > li:nth-child(3) { animation-delay: 0.08s; }
+.grid > .device:nth-child(4), .list > li:nth-child(4) { animation-delay: 0.12s; }
+.grid > .device:nth-child(n+5), .list > li:nth-child(n+5) { animation-delay: 0.16s; }
+@keyframes tc-rise { from { opacity: 0; transform: translateY(14px) scale(0.98); } to { opacity: 1; transform: none; } }
+
+/* ---------- J'aime : petit bond du cœur ---------- */
+.like.on, .act.on span { animation: tc-heart 0.45s cubic-bezier(0.3, 1.8, 0.5, 1); }
+@keyframes tc-heart { 0% { transform: scale(1); } 35% { transform: scale(1.35); } 100% { transform: scale(1); } }
+
+html.opaque .grid > .device, html.opaque .feed > .post, html.opaque .list > li { animation: none; }
+@media (prefers-reduced-motion: reduce) {
+  .grid > .device, .feed > .post, .list > li, .like.on, .act.on span { animation: none; }
+  :is(button, .btn).tc-press { transform: none; }
+}
+
+/* ---------- Page ouverte depuis un bouton : elle grandit depuis ce bouton ---------- */
+.page-zoom { transform-origin: var(--ox, 50%) var(--oy, 0); animation: page-zoom 0.46s cubic-bezier(0.2, 0.9, 0.2, 1.02); }
+@keyframes page-zoom {
+  from { transform: scale(0.9); }
+  to { transform: none; }
+}
+html.opaque .page-zoom { animation: none; }
+@media (prefers-reduced-motion: reduce) { .page-zoom { animation: none; } }

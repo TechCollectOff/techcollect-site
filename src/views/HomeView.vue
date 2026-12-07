@@ -1,4 +1,5 @@
 <script setup>
+import MorphTransition from '../components/MorphTransition.vue'
 const logo = import.meta.env.BASE_URL + 'favicon.svg'
 import { ref, computed, onMounted, watch } from 'vue'
 import { useRouter } from 'vue-router'
@@ -137,12 +138,14 @@ watch(() => auth.isAdmin, async (a) => {
       </section>
     </main>
 
-    <DeviceDetail v-if="selected" :device="selected" @close="selected = null">
-      <div class="detail-actions">
-        <button class="btn small" @click="router.push({ path: '/changements', query: { device: selected.id } })">🛠️ Déclarer un changement</button>
-        <button class="btn small" @click="router.push('/gerer')">🗂️ Gérer</button>
-      </div>
-    </DeviceDetail>
+    <MorphTransition>
+      <DeviceDetail v-if="selected" :device="selected" @close="selected = null">
+        <div class="detail-actions">
+          <button class="btn small" @click="router.push({ path: '/changements', query: { device: selected.id } })">🛠️ Déclarer un changement</button>
+          <button class="btn small" @click="router.push('/gerer')">🗂️ Gérer</button>
+        </div>
+      </DeviceDetail>
+    </MorphTransition>
   </div>
 </template>
 

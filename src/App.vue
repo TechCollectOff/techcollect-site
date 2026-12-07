@@ -12,6 +12,8 @@ import BanScreen from './components/BanScreen.vue'
 import AgeGate from './components/AgeGate.vue'
 import BottomNav from './components/BottomNav.vue'
 import { ui, prefs } from './lib/prefs'
+import { takeOrigin } from './lib/morph'
+import { ref } from 'vue'
 
 const router = useRouter()
 const route = useRoute()
@@ -42,9 +44,13 @@ onMounted(() => {
 onUnmounted(() => clearInterval(pollTimer))
 watch(() => ui.refreshKey, poll)
 
-// Transition entre les pages : un voile de verre flou qui se dissipe (rien en mode opaque)
+// Transition entre les pages : un voile de verre flou qui se dissipe (rien en mode opaque).
+// Si la page s'ouvre depuis un bouton (← retour, 🛡️, 💬…), elle grandit depuis ce bouton.
+const pageZoom = ref(null)
 let veilTimer
 watch(() => route.path + ':' + ui.refreshKey, () => {
+  const o = takeOrigin()
+  pageZoom.value = o ? { '--ox': `${o.rect.left + o.rect.width / 2}px`, '--oy': `${o.rect.top + o.rect.height / 2}px` } : null
   if (prefs.reduceGlass) return
   ui.veil++
   clearTimeout(veilTimer)
@@ -61,7 +67,7 @@ watch(() => route.path + ':' + ui.refreshKey, () => {
   <template v-else>
     <!-- Chaque page entre avec un léger fondu « verre » ; la clé change aussi quand on appuie sur Rafraîchir -->
     <RouterView v-slot="{ Component, route: r }">
-      <div :key="r.path + ':' + ui.refreshKey" class="page-in">
+      <div :key="r.path + ':' + ui.refreshKey" :class="pageZoom ? 'page-zoom' : 'page-in'" :style="pageZoom">
         <component :is="Component" />
       </div>
     </RouterView>

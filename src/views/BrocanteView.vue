@@ -1,4 +1,5 @@
 <script setup>
+import MorphTransition from '../components/MorphTransition.vue'
 import { ref, computed, onMounted } from 'vue'
 import { useRouter } from 'vue-router'
 import Avatar from '../components/Avatar.vue'
@@ -173,6 +174,7 @@ const ago = (iso) => {
           <button v-if="d.user_id === me" class="btn ghost small mod" @click="ownMenu = ownMenu === d.id ? null : d.id">⋯</button>
           <button v-if="auth.isAdmin" class="btn ghost small mod" @click="modMenu = modMenu === d.id ? null : d.id">🛡️</button>
         </header>
+        <Transition name="tc-pop">
         <div v-if="ownMenu === d.id" class="modbar">
           <template v-if="d.category === 'other'">
             <button class="btn small" @click="startEdit(d)">✏️ Modifier</button>
@@ -183,10 +185,13 @@ const ago = (iso) => {
             <button class="btn small danger" @click="removeOwn(d)">{{ confirmRemove === d.id ? 'Confirmer' : '🏠 Remettre au garage' }}</button>
           </template>
         </div>
+        </Transition>
+        <Transition name="tc-pop">
         <div v-if="modMenu === d.id" class="modbar">
           <button class="btn small danger" @click="adminDelete(d)">{{ confirmDelete === d.id ? 'Confirmer la suppression' : '🗑️ Supprimer le post' }}</button>
           <button v-if="d.user_id !== me" class="btn small danger" @click="router.push({ path: '/admin', query: { user: d.user_id } })">🚫 Bannir {{ names[d.user_id] }}</button>
         </div>
+        </Transition>
 
         <div class="media" @click="onPhotoTap(d)">
           <img v-if="photos[d.id]" :src="photos[d.id]" alt="" draggable="false" />
@@ -219,27 +224,33 @@ const ago = (iso) => {
       <button v-if="!loading && more && posts.length" class="btn" @click="load(true)">Voir plus</button>
     </main>
 
-    <DeviceDetail v-if="selected" :device="selected" @close="selected = null" />
-    <ReportSheet v-if="reporting" :target-user="reporting.user_id" :target-name="names[reporting.user_id]" :device="reporting"
-                 @sent="posts = posts.filter((p) => p.id !== reporting.id)" @close="reporting = null" />
+    <MorphTransition>
+      <DeviceDetail v-if="selected" :device="selected" @close="selected = null" />
+    </MorphTransition>
+    <MorphTransition>
+      <ReportSheet v-if="reporting" :target-user="reporting.user_id" :target-name="names[reporting.user_id]" :device="reporting"
+                   @sent="posts = posts.filter((p) => p.id !== reporting.id)" @close="reporting = null" />
+    </MorphTransition>
 
-    <div v-if="editing" class="overlay" @click.self="editing = null">
-      <form class="card sheet" @submit.prevent="saveEdit">
-        <h3>✏️ Modifier l'objet</h3>
-        <label class="photo-btn btn">📷 Changer la photo<input type="file" accept="image/*" hidden :disabled="editBusy" @change="changePhoto" /></label>
-        <label>Nom<input v-model="editing.name" maxlength="120" required /></label>
-        <label>Type
-          <input v-model="editing.type" list="edit-types" maxlength="80" />
-          <datalist id="edit-types"><option v-for="o in OTHER_TYPES" :key="o" :value="o" /></datalist>
-        </label>
-        <label>État<select v-model="editing.condition"><option v-for="c in CONDITIONS" :key="c.value" :value="c.value">{{ c.label }}</option></select></label>
-        <label>Description<textarea v-model="editing.description" rows="3" maxlength="1000" /></label>
-        <label>Prix demandé (€)<input v-model.number="editing.askingPrice" type="number" min="0" step="1" inputmode="numeric" /></label>
-        <p v-if="editError" class="error">{{ editError }}</p>
-        <button class="btn primary" :disabled="editBusy">{{ editBusy ? 'Enregistrement…' : 'Enregistrer' }}</button>
-        <button type="button" class="btn ghost" @click="editing = null">Annuler</button>
-      </form>
-    </div>
+    <MorphTransition>
+      <div v-if="editing" class="overlay" @click.self="editing = null">
+        <form class="card sheet" @submit.prevent="saveEdit">
+          <h3>✏️ Modifier l'objet</h3>
+          <label class="photo-btn btn">📷 Changer la photo<input type="file" accept="image/*" hidden :disabled="editBusy" @change="changePhoto" /></label>
+          <label>Nom<input v-model="editing.name" maxlength="120" required /></label>
+          <label>Type
+            <input v-model="editing.type" list="edit-types" maxlength="80" />
+            <datalist id="edit-types"><option v-for="o in OTHER_TYPES" :key="o" :value="o" /></datalist>
+          </label>
+          <label>État<select v-model="editing.condition"><option v-for="c in CONDITIONS" :key="c.value" :value="c.value">{{ c.label }}</option></select></label>
+          <label>Description<textarea v-model="editing.description" rows="3" maxlength="1000" /></label>
+          <label>Prix demandé (€)<input v-model.number="editing.askingPrice" type="number" min="0" step="1" inputmode="numeric" /></label>
+          <p v-if="editError" class="error">{{ editError }}</p>
+          <button class="btn primary" :disabled="editBusy">{{ editBusy ? 'Enregistrement…' : 'Enregistrer' }}</button>
+          <button type="button" class="btn ghost" @click="editing = null">Annuler</button>
+        </form>
+      </div>
+    </MorphTransition>
   </div>
 </template>
 

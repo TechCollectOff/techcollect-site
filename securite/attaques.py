@@ -6,8 +6,8 @@ def sql(q, user=None, role='authenticated'):
     return (r.returncode == 0, (r.stdout.strip() or r.stderr.strip().split('\n')[0]))
 def admin(q): return sql(q, None, None)
 
-ids = {k: str(uuid.uuid4()) for k in ['ADMIN','A','V','M','M2','M3','M4','M5']}
-ages = {'ADMIN':34,'A':30,'V':40,'M':14,'M2':15,'M3':13,'M4':16,'M5':12}
+ids = {k: str(uuid.uuid4()) for k in ['ADMIN','A','V','M','M2','M3','M4','M5','M6']}
+ages = {'ADMIN':34,'A':30,'V':40,'M':14,'M2':15,'M3':13,'M4':16,'M5':12,'M6':17}
 for k,i in ids.items():
     ok,out = admin(f"""insert into auth.users (id,email,raw_user_meta_data) values ('{i}','{k.lower()}@ex.fr','{{"pseudo":"{k.lower()}_user","age":{ages[k]}}}')""")
     assert ok, out
@@ -155,11 +155,21 @@ test("La pause apparaît dans son profil", False, sql("select paused_until > now
 test("Enregistrer sa connexion (attendu)", False, sqlh("select public.touch_client('appareil-m4-123456')", M4, '203.0.113.7'))
 test("Lire les adresses IP des comptes", True, sql("select count(*) from public.account_clients", AD), lambda o: o!='0')
 test("Bannir par IP sans être admin", True, sqlh(f"select public.admin_ban_client('{M4}','x')", A, '198.51.100.1'))
-test("Ban IP de l'admin sur sa propre connexion", True, sqlh(f"select public.admin_ban_client('{M4}','x')", AD, '203.0.113.7'))
-test("Ban IP + appareil par l'admin (attendu)", False, sqlh(f"select public.admin_ban_client('{M4}','Harcèlement d''un mineur')", AD, '198.51.100.1'))
+M6=ids['M6']
+sqlh("select public.touch_client('appareil-admin-0001')", AD, '198.51.100.9')
+sqlh("select public.touch_client('appareil-m6-000001')", M6, '198.51.100.9')
+test("Ban sur la même connexion que l'admin : appareil bloqué quand même", False, sqlh(f"select public.admin_ban_client('{M6}','test')", AD, '198.51.100.9'), lambda o: 'appareil bloqué' in o and 'non bloquée' in o)
+test("… et la connexion de l'admin n'est pas bloquée", False, admin("select count(*) from public.banned_clients where ip='198.51.100.9'"), lambda o: o=='0')
+test("L'admin n'est jamais vu comme banni", False, sqlh("select public.client_banned('appareil-admin-0001')", AD, '198.51.100.9'), lambda o: o=='f')
+test("Message envoyé à un ami, exactement comme l'app (attendu)", False, sql(f"insert into public.messages (recipient, body) values ('{V}','salut')", A))
+test("Ban IP + appareil par l'admin (attendu)", False, sqlh(f"select public.admin_ban_client('{M4}','Harcèlement d''un mineur')", AD, '198.51.100.1'), lambda o: 'connexion bloquée' in o and 'appareil bloqué' in o)
 test("Conversation du SOS conservée après le ban", False, admin(f"select target_pseudo from public.sos_alerts where id='{sosid}'"), lambda o: o=='m4_user')
 test("Connexion bannie détectée (sans compte)", False, sqlh("select public.client_banned(null)", None, '203.0.113.7', 'anon'), lambda o: o=='t')
 test("Appareil banni détecté, même sur une autre IP", False, sqlh("select public.client_banned('appareil-m4-123456')", None, '192.0.2.50', 'anon'), lambda o: o=='t')
+admin(f"""insert into auth.users (id,email,raw_user_meta_data) values ('{uuid.uuid4()}','m4bis@ex.fr','{{"pseudo":"m4_bis","age":14}}')""")
+M4B=admin("select id from public.profiles where pseudo='m4_bis'")[1]
+test("Nouveau compte sur l'appareil banni : repéré aussitôt", False, sqlh("select public.touch_client('appareil-m4-123456')", M4B, '192.0.2.77'), lambda o: o=='t')
+test("… et sa nouvelle connexion est bloquée aussi", False, admin("select count(*) from public.banned_clients where ip='192.0.2.77'"), lambda o: o=='1')
 test("Requête API depuis une IP bannie", True, sqlh("select public.check_banned_client()", None, '203.0.113.7', 'anon'))
 test("L'admin n'est jamais bloqué par un ban IP", False, sqlh("select public.check_banned_client()", AD, '203.0.113.7'))
 test("Requête depuis une autre IP (attendu)", False, sqlh("select public.check_banned_client()", None, '192.0.2.50', 'anon'))

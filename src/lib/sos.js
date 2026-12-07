@@ -61,8 +61,9 @@ export async function pauseAccount(target, minutes = 30) {
   if (error) throw new Error('La pause n\'a pas pu être activée.')
 }
 export async function banClient(target, reason) {
-  const { error } = await supabase.rpc('admin_ban_client', { target, reason })
+  const { data, error } = await supabase.rpc('admin_ban_client', { target, reason })
   if (error) throw new Error(error.message)
+  return typeof data === 'string' ? data : 'Compte supprimé'
 }
 export async function listBannedClients() {
   const { data } = await supabase.rpc('admin_banned_clients')

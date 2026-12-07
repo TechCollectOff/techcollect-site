@@ -9,6 +9,8 @@ const emit = defineEmits(['close', 'published'])
 const file = ref(null)
 const info = ref(null)
 const preview = ref('')
+const posterUrl = ref('')
+const previewFailed = ref(false)
 const caption = ref('')
 const deviceId = ref('')
 const devices = ref([])
@@ -21,7 +23,7 @@ const minor = computed(() => isMinor())
 onMounted(async () => {
   try { devices.value = (await loadAllDevices()).filter((d) => d.status === 'owned') } catch { /* rien */ }
 })
-onUnmounted(() => preview.value && URL.revokeObjectURL(preview.value))
+onUnmounted(() => { preview.value && URL.revokeObjectURL(preview.value.split('#')[0]); posterUrl.value && URL.revokeObjectURL(posterUrl.value) })
 
 async function pick(e) {
   error.value = ''
@@ -32,10 +34,14 @@ async function pick(e) {
   try {
     const i = await inspectVideo(f)
     if (i.duration > MAX_SECONDS + 0.5) { error.value = `Ta vidéo dure ${Math.round(i.duration)} secondes : 60 secondes maximum. Coupe-la avec l'éditeur de ton téléphone.`; return }
-    if (preview.value) URL.revokeObjectURL(preview.value)
+    if (preview.value) URL.revokeObjectURL(preview.value.split('#')[0])
     file.value = f
     info.value = i
-    preview.value = URL.createObjectURL(f)
+    // « #t=0.001 » : sur iPhone, affiche la première image au lieu d'un cadre vide
+    preview.value = URL.createObjectURL(f) + '#t=0.001'
+    if (posterUrl.value) URL.revokeObjectURL(posterUrl.value)
+    posterUrl.value = i.poster ? URL.createObjectURL(i.poster) : ''
+    previewFailed.value = false
   } catch (err) { error.value = err.message }
 }
 
@@ -94,7 +100,12 @@ const label = (d) => (d.category === 'other' ? `✨ ${d.model}` : `${CATEGORIES[
       </label>
       <p class="muted hint">60 secondes maximum · format vertical conseillé · visible {{ TTL_HOURS }} h, puis supprimée</p>
 
-      <video v-if="preview" :src="preview" class="prev" controls playsinline muted />
+      <video v-if="preview && !previewFailed" :key="preview" :src="preview" :poster="posterUrl || undefined" class="prev"
+             controls playsinline muted preload="metadata" @error="previewFailed = true" />
+      <div v-else-if="preview" class="prev fallback">
+        <img v-if="posterUrl" :src="posterUrl" alt="" />
+        <span>Aperçu indisponible sur ce navigateur, la vidéo sera quand même préparée.</span>
+      </div>
       <p v-if="info" class="muted hint">Durée : {{ Math.round(info.duration) }} s</p>
 
       <label>Description <small class="muted">(facultatif)</small>
@@ -139,7 +150,10 @@ h3 { margin: 0; }
 .pick { flex-direction: row; justify-content: center; color: var(--text); }
 .pick.has { background: var(--bg); }
 .hint { margin: 0; font-size: 0.8rem; text-align: center; }
-.prev { width: 100%; max-height: 40dvh; border-radius: 16px; background: #000; }
+.prev { width: 100%; max-height: 40dvh; min-height: 160px; border-radius: 16px; background: #000; object-fit: contain; display: block; }
+.fallback { position: relative; display: flex; align-items: flex-end; justify-content: center; overflow: hidden; color: #fff; }
+.fallback img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; }
+.fallback span { position: relative; margin: 8px; padding: 6px 10px; border-radius: 10px; background: rgba(0, 0, 0, 0.6); font-size: 0.8rem; text-align: center; }
 textarea, select { width: 100%; }
 .prog { display: flex; flex-direction: column; gap: 6px; font-size: 0.85rem; color: var(--muted); }
 .bar { height: 8px; border-radius: 99px; background: var(--bg); overflow: hidden; border: 1px solid var(--line); }

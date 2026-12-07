@@ -101,13 +101,20 @@ export async function initAuth() {
   })
   if (auth.session) { recordAppOpen(); loadRole(); touchClient() }
   // Vérifie régulièrement qu'on n'a pas été banni pendant l'utilisation
-  setInterval(() => auth.session && checkBan(), 120000)
-  document.addEventListener('visibilitychange', () => document.visibilityState === 'visible' && auth.session && checkBan())
+  setInterval(() => auth.session && (checkBan(), touchClient()), 120000)
+  document.addEventListener('visibilitychange', () => document.visibilityState === 'visible' && auth.session && (checkBan(), touchClient()))
 }
 
 // Dernière connexion de ce compte (IP et identifiant d'appareil), utilisée seulement pour bannir
 export async function touchClient() {
-  try { await supabase.rpc('touch_client', { p_device: deviceId() }) } catch { /* rien */ }
+  try {
+    const { data } = await supabase.rpc('touch_client', { p_device: deviceId() })
+    // Compte utilisé sur un appareil ou une connexion bannis
+    if (data === true) {
+      auth.forbidden = true
+      await supabase.auth.signOut({ scope: 'local' }).catch(() => {})
+    }
+  } catch { /* rien */ }
 }
 export const reloadProfile = loadRole
 
@@ -133,6 +140,7 @@ function checkEmail(email) {
 
 export async function signUp(email, pseudo, password, age) {
   checkEmail(email)
+  if (await checkForbidden()) return
   if (password.length < 8 || !/[A-Za-z]/.test(password) || !/\d/.test(password))
     throw new Error('Le mot de passe doit faire au moins 8 caractères, avec des lettres et des chiffres.')
   if (!PSEUDO_RULE.test(pseudo.trim()))
