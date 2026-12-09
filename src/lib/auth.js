@@ -1,69 +1,32 @@
+// Comptes : même système que TechCollect (mail privé + pseudo + âge + mot de passe)
 import { reactive } from 'vue'
 import { supabase, PSEUDO_RULE, EMAIL_RULE } from './supabase'
 import { deviceId } from './device'
 
+export const TERMS_VERSION = 1
+
 export const auth = reactive({
   ready: false,
   session: null,
-  pseudo: null,
-  isAdmin: false,
-  profileLoaded: false,
-  birthYear: null,
-  ban: null, // { message, banned_at } quand le compte a été banni
-  forbidden: false, // connexion ou appareil banni : accès au site interdit
-  pausedUntil: null, // pause de respiration décidée par le modérateur
-  ageVerified: false, // âge confirmé (parent, parrainage ou admin)
-  termsVersion: null, // version des conditions acceptée
-  wantSignup: false,
+  me: null,          // résultat de bs_me() : pseudo, âge, espace, admin, membre, droits…
+  ban: null,         // { message, banned_at } quand le compte a été banni
+  forbidden: false,  // connexion ou appareil banni
 })
 
 const LAST_USER = 'tc-last-user'
 
-function applySession(session) {
-  auth.session = session
-  auth.pseudo = session?.user?.user_metadata?.pseudo ?? null
-  if (session?.user?.id) {
-    try { localStorage.setItem(LAST_USER, session.user.id) } catch { /* rien */ }
-  } else {
-    auth.isAdmin = false
-    auth.profileLoaded = false
-    auth.birthYear = null
-  }
+export async function loadMe() {
+  if (!auth.session) { auth.me = null; return }
+  const { data, error } = await supabase.rpc('bs_me')
+  if (error) throw new Error("Ton compte n'a pas pu être chargé. Vérifie ta connexion.")
+  auth.me = data?.[0] ?? null
 }
 
-async function loadRole() {
-  if (!auth.session) return
-  // Son propre profil complet (les autres comptes n'ont accès qu'au pseudo)
-  const { data: rows } = await supabase.rpc('my_profile')
-  const data = rows?.[0]
-  auth.isAdmin = !!data?.is_admin
-  auth.birthYear = data?.birth_year ?? null
-  auth.pausedUntil = data?.paused_until ?? null
-  auth.ageVerified = !!data?.age_verified
-  auth.termsVersion = data?.terms_version ?? null
-  auth.profileLoaded = true
-}
-
-// Espace d'âge : 'minor' (moins de 18 ans) ou 'adult'
-export const ageOf = (birthYear) => (birthYear == null ? null : new Date().getFullYear() - birthYear)
-export const isMinor = () => auth.birthYear != null && ageOf(auth.birthYear) < 18
-
-export async function setAge(age) {
-  const n = Number(age)
-  if (!Number.isInteger(n) || n < 0 || n > 120) throw new Error('Indique un âge entre 0 et 120 ans.')
-  const birthYear = new Date().getFullYear() - n
-  const { error } = await supabase.from('profiles').update({ birth_year: birthYear }).eq('id', auth.session.user.id)
-  if (error) throw new Error("L'âge n'a pas pu être enregistré.")
-  auth.birthYear = birthYear
-}
-
-// ---------- Bannissement ----------
 async function fetchBan(params) {
   const { data } = await supabase.rpc('ban_notice', params)
   return data?.[0] ?? null
 }
 
-// Connexion (IP) ou appareil bannis par le modérateur ?
 export async function checkForbidden() {
   const { data, error } = await supabase.rpc('client_banned', { p_device: deviceId() })
   if (!error && data === true) {
@@ -88,49 +51,44 @@ export async function checkBan() {
 }
 
 export function leaveBanScreen() {
-  auth.wantSignup = true
   auth.ban = null
   try { localStorage.removeItem(LAST_USER) } catch { /* rien */ }
+}
+
+// Dernière connexion (IP + appareil) : sert à bannir, et trace légale gardée un an
+export async function touchClient() {
+  try {
+    const { data } = await supabase.rpc('touch_client', { p_device: deviceId() })
+    if (data === true) { auth.forbidden = true; await supabase.auth.signOut({ scope: 'local' }).catch(() => {}) }
+    await supabase.rpc('bs_touch')
+  } catch { /* rien */ }
+}
+
+function applySession(session) {
+  auth.session = session
+  if (session?.user?.id) { try { localStorage.setItem(LAST_USER, session.user.id) } catch { /* rien */ } }
+  else auth.me = null
 }
 
 export async function initAuth() {
   const { data } = await supabase.auth.getSession()
   applySession(data.session)
   await checkBan()
+  if (auth.session) { await loadMe().catch(() => {}); touchClient() }
   auth.ready = true
   supabase.auth.onAuthStateChange((event, session) => {
+    const changed = session?.user?.id !== auth.session?.user?.id
     applySession(session)
-    if (session) loadRole()
-    if (event === 'SIGNED_IN') touchClient()
+    if (session && (changed || event === 'SIGNED_IN')) { loadMe().catch(() => {}); touchClient() }
   })
-  if (auth.session) { recordAppOpen(); loadRole(); touchClient() }
-  // Vérifie régulièrement qu'on n'a pas été banni pendant l'utilisation
   setInterval(() => auth.session && (checkBan(), touchClient()), 120000)
-  document.addEventListener('visibilitychange', () => document.visibilityState === 'visible' && auth.session && (checkBan(), touchClient()))
-}
-
-// Dernière connexion de ce compte (IP et identifiant d'appareil), utilisée seulement pour bannir
-export async function touchClient() {
-  try {
-    const { data } = await supabase.rpc('touch_client', { p_device: deviceId() })
-    // Compte utilisé sur un appareil ou une connexion bannis
-    if (data === true) {
-      auth.forbidden = true
-      await supabase.auth.signOut({ scope: 'local' }).catch(() => {})
-    }
-  } catch { /* rien */ }
-}
-export const reloadProfile = loadRole
-
-// Une ligne par jour d'ouverture, pour le WrappedUp du mois
-export async function recordAppOpen() {
-  await supabase.from('app_opens').upsert({}, { onConflict: 'user_id,day', ignoreDuplicates: true })
+  document.addEventListener('visibilitychange', () => document.visibilityState === 'visible' && auth.session && (checkBan(), touchClient(), loadMe().catch(() => {})))
 }
 
 function translateError(error) {
   const msg = (error?.message || '').toLowerCase()
   if (msg.includes('invalid login')) return 'Adresse mail ou mot de passe incorrect.'
-  if (msg.includes('already registered') || msg.includes('already exists')) return 'Un compte existe déjà avec cette adresse mail.'
+  if (msg.includes('already registered') || msg.includes('already exists')) return 'Un compte existe déjà avec cette adresse mail. Connecte-toi.'
   if (msg.includes('database error saving new user')) return 'Ce pseudo est déjà pris.'
   if (msg.includes('email address') && msg.includes('invalid')) return "Cette adresse mail n'est pas acceptée. Vérifie qu'elle est correcte."
   if (msg.includes('password')) return 'Mot de passe trop faible : au moins 8 caractères, avec des lettres et des chiffres.'
@@ -138,50 +96,67 @@ function translateError(error) {
   return error?.message || 'Une erreur est survenue.'
 }
 
-function checkEmail(email) {
-  if (!EMAIL_RULE.test(email.trim())) throw new Error('Adresse mail invalide.')
-}
-
 export async function signUp(email, pseudo, password, age) {
-  checkEmail(email)
+  if (!EMAIL_RULE.test(email.trim())) throw new Error('Adresse mail invalide.')
   if (await checkForbidden()) return
   if (password.length < 8 || !/[A-Za-z]/.test(password) || !/\d/.test(password))
     throw new Error('Le mot de passe doit faire au moins 8 caractères, avec des lettres et des chiffres.')
   if (!PSEUDO_RULE.test(pseudo.trim()))
     throw new Error('Le pseudo doit faire 3 à 20 caractères : lettres, chiffres, point, tiret ou underscore.')
-
-  // Vérifie que le pseudo est libre (la fonction ne révèle rien d'autre que « libre / pris »)
+  const n = Number(age)
+  if (age === '' || age == null || !Number.isInteger(n) || n < 1 || n > 120) throw new Error('Indique ton âge.')
+  if (n < 13) throw new Error('Backspace est réservé aux 13 ans et plus.')
   const { data: free, error: rpcError } = await supabase.rpc('pseudo_available', { p: pseudo.trim() })
   if (!rpcError && free === false) throw new Error('Ce pseudo est déjà pris.')
-
-  const n = Number(age)
-  if (age === '' || age == null || !Number.isInteger(n) || n < 0 || n > 120) throw new Error('Indique ton âge (entre 0 et 120 ans).')
-
   const { data, error } = await supabase.auth.signUp({
-    email: email.trim().toLowerCase(),
-    password,
+    email: email.trim().toLowerCase(), password,
     options: { data: { pseudo: pseudo.trim(), age: n } },
   })
   if (error) throw new Error(translateError(error))
-  if (!data.session)
-    throw new Error('Compte créé, mais la connexion automatique a échoué. « Confirm email » doit être désactivé dans Supabase.')
-  await recordAppOpen()
+  if (!data.session) throw new Error('Compte créé, mais la connexion automatique a échoué. « Confirm email » doit être désactivé dans Supabase.')
+  auth.session = data.session
+  await supabase.rpc('bs_join', { p_terms: TERMS_VERSION })
+  await loadMe()
 }
 
 export async function signIn(email, password) {
-  checkEmail(email)
-  const { error } = await supabase.auth.signInWithPassword({ email: email.trim().toLowerCase(), password })
+  if (!EMAIL_RULE.test(email.trim())) throw new Error('Adresse mail invalide.')
+  const { data, error } = await supabase.auth.signInWithPassword({ email: email.trim().toLowerCase(), password })
   if (error) {
-    // Compte supprimé par un bannissement ? On affiche le message de l'admin
     if ((error.message || '').toLowerCase().includes('invalid login')) {
       const ban = await fetchBan({ p_email: email.trim() }).catch(() => null)
       if (ban) { auth.ban = ban; return }
     }
     throw new Error(translateError(error))
   }
-  await recordAppOpen()
+  auth.session = data.session
+  await loadMe()
 }
 
-export async function signOut() {
-  await supabase.auth.signOut()
+export async function joinBackspace() {
+  const { error } = await supabase.rpc('bs_join', { p_terms: TERMS_VERSION })
+  if (error) throw new Error(error.message)
+  await loadMe()
+}
+
+export async function setAge(age) {
+  const n = Number(age)
+  if (!Number.isInteger(n) || n < 1 || n > 120) throw new Error('Indique ton âge.')
+  const { error } = await supabase.from('profiles').update({ birth_year: new Date().getFullYear() - n }).eq('id', auth.session.user.id)
+  if (error) throw new Error("L'âge n'a pas pu être enregistré.")
+  await loadMe()
+}
+
+export async function changePassword(pw) {
+  if (pw.length < 8 || !/[A-Za-z]/.test(pw) || !/\d/.test(pw)) throw new Error('Au moins 8 caractères, avec des lettres et des chiffres.')
+  const { error } = await supabase.auth.updateUser({ password: pw })
+  if (error) throw new Error(translateError(error))
+}
+
+export async function signOut() { await supabase.auth.signOut() }
+
+export async function deleteMyAccount() {
+  const { error } = await supabase.rpc('bs_delete_me')
+  if (error) throw new Error(error.message)
+  await supabase.auth.signOut({ scope: 'local' }).catch(() => {})
 }

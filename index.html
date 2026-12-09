@@ -3,17 +3,20 @@
   <head>
     <meta charset="UTF-8" />
     <!-- Politique de sécurité : seuls les scripts du site et les appels à Supabase sont autorisés -->
-    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://rdyuazhqlapuaghlakei.supabase.co; media-src 'self' blob: https://rdyuazhqlapuaghlakei.supabase.co; connect-src 'self' https://rdyuazhqlapuaghlakei.supabase.co wss://rdyuazhqlapuaghlakei.supabase.co; font-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'" />
+    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self' https://rdyuazhqlapuaghlakei.supabase.co wss://rdyuazhqlapuaghlakei.supabase.co; font-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'" />
     <meta name="referrer" content="strict-origin-when-cross-origin" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-    <meta name="theme-color" content="#fbfbfd" />
+    <meta name="theme-color" content="#000000" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
-    <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+    <meta name="apple-mobile-web-app-title" content="Backspace" />
+    <link rel="apple-touch-icon" href="./apple-touch-icon.png" />
     <link rel="icon" type="image/svg+xml" href="./favicon.svg" />
-    <title>TechCollect</title>
+    <link rel="manifest" href="./manifest.webmanifest" />
+    <title>Backspace</title>
   </head>
   <body>
-    <!-- Réfraction « verre liquide » : lentille sur les bords + aberration chromatique (utilisée par backdrop-filter sur Chromium) -->
     <div id="app"></div>
     <script type="module" src="/src/main.js"></script>
   </body>

@@ -1,22 +1,14 @@
 {
-  "name": "techcollect",
+  "name": "backspace",
   "version": "1.0.0",
-  "description": "",
-  "scripts": {
-    "dev": "vite",
-    "build": "vite build",
-    "preview": "vite preview"
-  },
+  "private": true,
+  "type": "module",
+  "scripts": { "dev": "vite", "build": "vite build", "preview": "vite preview" },
   "dependencies": {
     "@supabase/supabase-js": "^2.120.0",
     "fflate": "^0.8.4",
     "vue": "^3.5.47",
     "vue-router": "^4.6.5"
   },
-  "devDependencies": {
-    "@vitejs/plugin-vue": "^6.1.1",
-    "vite": "^8.4.1"
-  },
-  "private": true,
-  "type": "module"
+  "devDependencies": { "@vitejs/plugin-vue": "^6.1.1", "vite": "^8.4.1" }
 }
