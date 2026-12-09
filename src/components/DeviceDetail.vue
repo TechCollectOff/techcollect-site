@@ -80,14 +80,14 @@ const EVENT = {
 
 <style scoped>
 .overlay {
-  position: fixed; inset: 0; z-index: 20; background: var(--scrim); backdrop-filter: blur(5px);
+  position: fixed; inset: 0; z-index: 20; background: var(--scrim);
   display: flex; align-items: flex-end; justify-content: center;
 }
 .sheet {
   color: var(--text);
   width: 100%; max-width: 560px; max-height: 92dvh; overflow-y: auto;
   background: var(--sheet-bg); border: 1px solid var(--line); border-radius: 28px 28px 0 0;
-  backdrop-filter: var(--glass-filter); box-shadow: var(--glass-shadow);
+  box-shadow: var(--glass-shadow);
   padding-bottom: env(safe-area-inset-bottom);
 }
 @media (min-width: 700px) { .overlay { align-items: center; } .sheet { border-radius: 28px; } }
@@ -97,7 +97,7 @@ const EVENT = {
 .close {
   position: absolute; top: 12px; right: 12px; width: 36px; height: 36px; border-radius: 50%;
   border: 1px solid var(--line); background: var(--chip); color: var(--text); font-size: 1rem; cursor: pointer;
-  backdrop-filter: blur(5px);
+ 
 }
 .body { padding: 18px 20px 24px; }
 .cat { margin: 0; font-size: 0.85rem; }

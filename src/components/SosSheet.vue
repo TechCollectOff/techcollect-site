@@ -68,7 +68,7 @@ async function send() {
 </template>
 
 <style scoped>
-.overlay { position: fixed; inset: 0; z-index: 45; background: var(--scrim); backdrop-filter: blur(6px); display: flex; align-items: flex-end; justify-content: center; padding: 12px; }
+.overlay { position: fixed; inset: 0; z-index: 45; background: var(--scrim); display: flex; align-items: flex-end; justify-content: center; padding: 12px; }
 @media (min-width: 700px) { .overlay { align-items: center; } }
 .sheet { background: var(--sheet-bg); width: 100%; max-width: 460px; display: flex; flex-direction: column; gap: 12px; text-align: center; max-height: 92dvh; overflow-y: auto; }
 .big { font-size: 3rem; }

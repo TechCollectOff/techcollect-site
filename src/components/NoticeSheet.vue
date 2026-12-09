@@ -49,7 +49,7 @@ async function close() {
 </template>
 
 <style scoped>
-.overlay { position: fixed; inset: 0; z-index: 60; background: var(--scrim); backdrop-filter: blur(6px); display: flex; align-items: center; justify-content: center; padding: 16px; }
+.overlay { position: fixed; inset: 0; z-index: 60; background: var(--scrim); display: flex; align-items: center; justify-content: center; padding: 16px; }
 .sheet { background: var(--sheet-bg); max-width: 440px; width: 100%; display: flex; flex-direction: column; gap: 12px; }
 .from { margin: 0; font-size: 0.8rem; font-weight: 700; color: var(--accent-2); text-transform: uppercase; letter-spacing: 0.04em; }
 h3 { margin: 0; }

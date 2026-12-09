@@ -151,6 +151,7 @@ const ago = (iso) => {
     </header>
 
     <main class="feed">
+      <p class="scam">🚫 <b>Aucune vente sur TechCollect.</b> Si quelqu'un te propose d'acheter, de vendre ou de payer, méfie-toi : c'est souvent une arnaque.</p>
       <p v-if="loading" class="muted center">Chargement…</p>
       <p v-else-if="error" class="error center">{{ error }}</p>
       <div v-else-if="!posts.length" class="card center">
@@ -256,15 +257,15 @@ const ago = (iso) => {
 
 <style scoped>
 .topbar {
-  position: sticky; top: 0; z-index: 5; display: flex; align-items: center; gap: 12px;
-  padding: calc(env(safe-area-inset-top) + 14px) 20px 12px;
-  background: var(--bar-bg); backdrop-filter: var(--glass-filter); border-bottom: 1px solid var(--line);
+  position: sticky; top: var(--nav-h); z-index: 5; display: flex; align-items: center; gap: 12px;
+  padding: 14px 20px 12px;
+  background: var(--bar-bg); border-bottom: 1px solid var(--line);
 }
 .title { font-weight: 800; font-size: 1.25rem; }
 .small { font-size: 0.82rem; }
 .grow { flex: 1; }
 .flag { margin-left: auto; }
-.feed { max-width: 520px; margin: 0 auto; padding: 12px 0 110px; display: flex; flex-direction: column; gap: 18px; }
+.feed { max-width: 520px; margin: 0 auto; padding: 12px 0 48px; display: flex; flex-direction: column; gap: 18px; }
 .center { text-align: center; margin: 20px 16px; }
 .post { background: var(--panel); border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); }
 @media (min-width: 540px) { .post { border: 1px solid var(--line); border-radius: 16px; overflow: hidden; } }
@@ -276,7 +277,7 @@ const ago = (iso) => {
 .mod { padding: 6px 11px; }
 .rar.other { color: var(--purple); }
 .price { color: var(--accent); }
-.overlay { position: fixed; inset: 0; z-index: 30; background: var(--scrim); backdrop-filter: blur(5px); display: flex; align-items: flex-end; justify-content: center; padding: 12px; }
+.overlay { position: fixed; inset: 0; z-index: 30; background: var(--scrim); display: flex; align-items: flex-end; justify-content: center; padding: 12px; }
 @media (min-width: 700px) { .overlay { align-items: center; } }
 .sheet { background: var(--sheet-bg); width: 100%; max-width: 480px; display: flex; flex-direction: column; gap: 12px; max-height: 90dvh; overflow-y: auto; }
 .sheet h3 { margin: 0; }
@@ -298,4 +299,5 @@ const ago = (iso) => {
 .caption { padding: 6px 14px 14px; }
 .caption p { margin: 4px 0 0; font-size: 0.88rem; }
 .notes { color: var(--text); }
+.scam { margin: 0 16px; padding: 10px 14px; border-radius: 12px; background: var(--panel); font-size: 14px; line-height: 1.4; }
 </style>

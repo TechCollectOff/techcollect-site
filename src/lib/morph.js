@@ -1,12 +1,11 @@
 // =========================================================
 // Animations « verre liquide » inspirées d'iOS 26
-// - Morphing : un panneau naît du bouton touché (il grossit depuis sa forme de pilule,
-//   flou au départ, puis net) et y retourne à la fermeture.
-// - Appui : chaque bouton s'enfonce légèrement, un reflet suit le doigt, puis il rebondit.
-// Désactivé (fondu simple) avec « Réduire la transparence et les réfractions »
-// ou le réglage « réduire les animations » de l'appareil.
+// - Morphing : un panneau naît du bouton touché (il grossit depuis sa forme de pilule)
+//   et y retourne à la fermeture. Seulement transform et opacity : léger pour les petits appareils.
+// - Appui : chaque bouton s'enfonce légèrement puis rebondit.
+// Fondu simple si le réglage « réduire les animations » de l'appareil est activé.
 // =========================================================
-import { prefs, reducedMotion } from './prefs'
+import { reducedMotion } from './prefs'
 
 let last = null // dernier bouton touché : { el, rect, t, inTabbar }
 
@@ -37,7 +36,7 @@ export function takeOrigin({ allowTabbar = false } = {}) {
   return last
 }
 
-const simple = () => prefs.reduceGlass || reducedMotion()
+const simple = () => reducedMotion()
 const radiusOf = (el) => getComputedStyle(el).borderRadius || '24px'
 
 // Transformation qui place le panneau R sur le bouton S
@@ -65,19 +64,19 @@ export function morphEnter(el, done) {
     return
   }
   const R = panel.getBoundingClientRect()
-  const end = { transform: 'none', borderRadius: radiusOf(panel), filter: 'blur(0px)', opacity: 1 }
+  const end = { transform: 'none', borderRadius: radiusOf(panel), opacity: 1 }
   let start
   if (origin && origin.el.isConnected) {
-    start = { ...fromRect(R, origin.el.getBoundingClientRect()), filter: 'blur(8px)', opacity: 0.85 }
+    start = { ...fromRect(R, origin.el.getBoundingClientRect()), opacity: 0.85 }
     origin.el.style.transition = 'opacity 0.12s'
     origin.el.style.opacity = '0' // le bouton « devient » le panneau
   } else {
-    start = { transform: `translateY(${Math.min(160, R.height * 0.3)}px) scale(0.94)`, borderRadius: radiusOf(panel), filter: 'blur(8px)', opacity: 0 }
+    start = { transform: `translateY(${Math.min(160, R.height * 0.3)}px) scale(0.94)`, borderRadius: radiusOf(panel), opacity: 0 }
   }
   // Le contenu apparaît un peu après la forme, avec un léger flou qui se dissipe
   const kids = Array.from(panel.children)
-  kids.forEach((k) => k.animate([{ opacity: 0, filter: 'blur(6px)' }, { opacity: 0, filter: 'blur(6px)', offset: 0.3 }, { opacity: 1, filter: 'blur(0px)' }], { duration: 460, easing: 'ease-out' }))
-  const a = panel.animate([start, { filter: 'blur(1px)', offset: 0.65 }, end], { duration: 520, easing: 'cubic-bezier(0.2, 0.9, 0.2, 1.03)' })
+  kids.forEach((k) => k.animate([{ opacity: 0 }, { opacity: 0, offset: 0.3 }, { opacity: 1 }], { duration: 460, easing: 'ease-out' }))
+  const a = panel.animate([start, end], { duration: 420, easing: 'cubic-bezier(0.2, 0.9, 0.2, 1.03)' })
   Promise.all([a.finished, fadeOverlay?.finished]).then(done, done)
 }
 
@@ -95,12 +94,12 @@ export function morphLeave(el, done) {
   const R = panel.getBoundingClientRect()
   let end
   if (origin?.el?.isConnected) {
-    end = { ...fromRect(R, origin.el.getBoundingClientRect()), filter: 'blur(6px)', opacity: 0.6 }
+    end = { ...fromRect(R, origin.el.getBoundingClientRect()), opacity: 0.6 }
   } else {
-    end = { transform: `translateY(${Math.min(160, R.height * 0.3)}px) scale(0.94)`, filter: 'blur(8px)', opacity: 0 }
+    end = { transform: `translateY(${Math.min(160, R.height * 0.3)}px) scale(0.94)`, opacity: 0 }
   }
-  Array.from(panel.children).forEach((k) => k.animate([{ opacity: 1, filter: 'blur(0px)' }, { opacity: 0, filter: 'blur(6px)', offset: 0.4 }, { opacity: 0 }], { duration: 380, fill: 'forwards' }))
-  const a = panel.animate([{ transform: 'none', borderRadius: radiusOf(panel), filter: 'blur(0px)', opacity: 1 }, { filter: 'blur(4px)', offset: 0.5 }, end],
+  Array.from(panel.children).forEach((k) => k.animate([{ opacity: 1 }, { opacity: 0, offset: 0.4 }, { opacity: 0 }], { duration: 380, fill: 'forwards' }))
+  const a = panel.animate([{ transform: 'none', borderRadius: radiusOf(panel), opacity: 1 }, end],
     { duration: 400, easing: 'cubic-bezier(0.32, 0.72, 0, 1)', fill: 'forwards' })
   // Le bouton réapparaît à la fin, quand le panneau s'est rétracté dedans
   setTimeout(restore, 320)

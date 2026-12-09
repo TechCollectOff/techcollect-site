@@ -12,6 +12,8 @@ export const auth = reactive({
   ban: null, // { message, banned_at } quand le compte a été banni
   forbidden: false, // connexion ou appareil banni : accès au site interdit
   pausedUntil: null, // pause de respiration décidée par le modérateur
+  ageVerified: false, // âge confirmé (parent, parrainage ou admin)
+  termsVersion: null, // version des conditions acceptée
   wantSignup: false,
 })
 
@@ -37,6 +39,8 @@ async function loadRole() {
   auth.isAdmin = !!data?.is_admin
   auth.birthYear = data?.birth_year ?? null
   auth.pausedUntil = data?.paused_until ?? null
+  auth.ageVerified = !!data?.age_verified
+  auth.termsVersion = data?.terms_version ?? null
   auth.profileLoaded = true
 }
 

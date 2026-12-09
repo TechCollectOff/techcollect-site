@@ -562,9 +562,9 @@ const stepNames = ['Type', 'Caractéristiques', 'État et photo', 'Vérification
 
 <style scoped>
 .topbar {
-  position: sticky; top: 0; z-index: 5; display: flex; align-items: center; gap: 12px;
-  padding: calc(env(safe-area-inset-top) + 12px) 16px 12px;
-  background: var(--bar-bg); backdrop-filter: var(--glass-filter); border-bottom: 1px solid var(--line);
+  position: sticky; top: var(--nav-h); z-index: 5; display: flex; align-items: center; gap: 12px;
+  padding: 12px 16px 12px;
+  background: var(--bar-bg); border-bottom: 1px solid var(--line);
 }
 .title { font-weight: 700; }
 .spacer { flex: 1; }

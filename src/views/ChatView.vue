@@ -80,7 +80,7 @@ const showDay = (i) => i === 0 || messages.value[i - 1].at.slice(0, 10) !== mess
       🔒 <strong>Attention :</strong> les conversations sont conservées localement par sécurité, uniquement sur cet appareil.
       Les messages sont chiffrés de bout en bout et le serveur efface chaque message dès sa livraison. Si tu changes de téléphone ou vides les données du navigateur, l'historique sera perdu.
     </div>
-    <div class="tip" data-zone="chat-tip">⚠️ Ne partage jamais tes identifiants ni d'informations personnelles (adresse, téléphone…). TechCollect ne te les demandera jamais.</div>
+    <div class="tip" data-zone="chat-tip">⚠️ Ne partage jamais tes identifiants ni d'informations personnelles (adresse, téléphone…). TechCollect ne te les demandera jamais. Aucune vente ne se fait sur TechCollect : méfie-toi des arnaques.</div>
 
     <main ref="list" class="messages">
       <p v-if="!messages.length" class="muted empty">Aucun message. Dis bonjour à {{ pseudo }} 👋</p>
@@ -112,10 +112,10 @@ const showDay = (i) => i === 0 || messages.value[i - 1].at.slice(0, 10) !== mess
 </template>
 
 <style scoped>
-.chat { height: 100dvh; display: flex; flex-direction: column; }
+.chat { height: calc(100dvh - var(--nav-h)); display: flex; flex-direction: column; }
 .topbar {
-  display: flex; align-items: center; gap: 10px; padding: calc(env(safe-area-inset-top) + 10px) 12px 10px;
-  background: var(--bar-bg); border-bottom: 1px solid var(--line); backdrop-filter: var(--glass-filter);
+  display: flex; align-items: center; gap: 10px; padding: 10px 12px 10px;
+  background: var(--bar-bg); border-bottom: 1px solid var(--line);
 }
 .sos-btn {
   flex-shrink: 0; border: 0; border-radius: 99px; padding: 8px 14px; cursor: pointer; font: inherit; font-weight: 800; letter-spacing: 0.06em;
@@ -136,7 +136,7 @@ const showDay = (i) => i === 0 || messages.value[i - 1].at.slice(0, 10) !== mess
 .bubble small { font-size: 0.68rem; opacity: 0.7; align-self: flex-end; }
 .mine { align-self: flex-end; background: var(--accent); color: var(--on-accent); border-bottom-right-radius: 6px; }
 .theirs { align-self: flex-start; background: var(--chip); border: 1px solid var(--line); border-bottom-left-radius: 6px; box-shadow: 0 2px 8px rgba(31, 38, 64, 0.08); }
-.composer { padding: 8px 12px calc(env(safe-area-inset-bottom) + 10px); border-top: 1px solid var(--line); background: var(--bar-bg); backdrop-filter: var(--glass-filter); }
+.composer { padding: 8px 12px calc(env(safe-area-inset-bottom) + 10px); border-top: 1px solid var(--line); background: var(--bar-bg); }
 .composer .error { margin: 0 0 6px; font-size: 0.82rem; }
 .row { display: flex; gap: 8px; }
 .row input { flex: 1; border-radius: 99px; }

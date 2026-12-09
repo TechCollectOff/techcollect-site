@@ -14,6 +14,10 @@ import AdminView from './views/AdminView.vue'
 import PrivacyView from './views/PrivacyView.vue'
 import SettingsView from './views/SettingsView.vue'
 import ShelfView from './views/ShelfView.vue'
+import TermsView from './views/TermsView.vue'
+import VerifyView from './views/VerifyView.vue'
+import ParentView from './views/ParentView.vue'
+import BackspaceView from './views/BackspaceView.vue'
 
 // Historique en hash (#/) : indispensable sur GitHub Pages, qui ne gère pas les routes côté serveur
 const router = createRouter({
@@ -25,14 +29,18 @@ const router = createRouter({
     { path: '/gerer', name: 'manage', component: ManageView, meta: { requiresAuth: true } },
     { path: '/changements', name: 'changes', component: ChangesView, meta: { requiresAuth: true } },
     { path: '/wrapped', name: 'wrapped', component: WrappedView, meta: { requiresAuth: true } },
-    { path: '/brocante', name: 'brocante', component: BrocanteView, meta: { requiresAuth: true, tab: true } },
-    { path: '/cercle', name: 'circle', component: CircleView, meta: { requiresAuth: true, tab: true } },
-    { path: '/ami/:id', name: 'friend', component: FriendView, meta: { requiresAuth: true } },
-    { path: '/messages/:id', name: 'chat', component: ChatView, meta: { requiresAuth: true } },
+    { path: '/brocante', name: 'brocante', component: BrocanteView, meta: { requiresAuth: true, tab: true, social: true } },
+    { path: '/cercle', name: 'circle', component: CircleView, meta: { requiresAuth: true, tab: true, social: true } },
+    { path: '/ami/:id', name: 'friend', component: FriendView, meta: { requiresAuth: true, social: true } },
+    { path: '/messages/:id', name: 'chat', component: ChatView, meta: { requiresAuth: true, social: true } },
     { path: '/admin', name: 'admin', component: AdminView, meta: { requiresAuth: true } },
-    { path: '/etagere', name: 'shelf', component: ShelfView, meta: { requiresAuth: true, tab: true } },
+    { path: '/etagere', name: 'shelf', component: ShelfView, meta: { requiresAuth: true, tab: true, social: true } },
     { path: '/parametres', name: 'settings', component: SettingsView, meta: { requiresAuth: true, tab: true } },
     { path: '/confidentialite', name: 'privacy', component: PrivacyView },
+    { path: '/conditions', name: 'terms', component: TermsView },
+    { path: '/verifier', name: 'verify', component: VerifyView, meta: { requiresAuth: true } },
+    { path: '/parent/:token', name: 'parent', component: ParentView },
+    { path: '/backspace', name: 'backspace', component: BackspaceView },
     { path: '/connexion', name: 'auth', component: AuthView },
     { path: '/:pathMatch(.*)*', redirect: '/' },
   ],

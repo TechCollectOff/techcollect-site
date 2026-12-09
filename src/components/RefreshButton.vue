@@ -31,9 +31,9 @@ async function refresh() {
 
 <template>
   <button class="refresh" :class="{ spin: ui.refreshing }" title="Rafraîchir" aria-label="Rafraîchir" @click="refresh">
-    <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true">
-      <path d="M20 11.5a8 8 0 1 1-2.6-5.9" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" />
-      <path d="M20.5 3.5v5h-5" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" />
+    <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true">
+      <path d="M20 11.5a8 8 0 1 1-2.6-5.9" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" />
+      <path d="M20.5 3.5v5h-5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" />
     </svg>
   </button>
 </template>
@@ -42,11 +42,9 @@ async function refresh() {
 .refresh {
   flex-shrink: 0; width: 38px; height: 38px; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center;
   color: var(--text); cursor: pointer; padding: 0;
-  background: var(--chip); border: 1px solid var(--line);
-  box-shadow: var(--btn-shadow);
-  backdrop-filter: var(--glass-filter);
-  transition: transform 0.15s ease;
+  background: transparent; border: 0; opacity: 0.85;
 }
+.refresh:hover { background: var(--chip); opacity: 1; }
 .refresh:active { transform: scale(0.92); }
 .spin svg { animation: spin 0.65s cubic-bezier(0.4, 0.1, 0.3, 1); }
 @keyframes spin { to { transform: rotate(360deg); } }

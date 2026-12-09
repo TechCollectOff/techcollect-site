@@ -10,6 +10,9 @@ import { pseudosFor } from '../lib/social'
 import { photoUrl } from '../lib/devices'
 import { supabase } from '../lib/supabase'
 import RefreshButton from '../components/RefreshButton.vue'
+import GlassToggle from '../components/GlassToggle.vue'
+import { settings, setSetting, loadSettings } from '../lib/settings'
+import { adminAgeOverview, adminSetVerified } from '../lib/age'
 import { listSos, logSos, noticesForSos, sendSupport, pauseAccount, banClient, listBannedClients, unbanClient } from '../lib/sos'
 import { deleteVideo } from '../lib/shelf'
 
@@ -38,6 +41,28 @@ const sosBanMsg = ref('')
 const sosBanConfirm = ref(false)
 const sosBusy = ref(false)
 const banned = ref([])
+
+// ---------- Vérification de l'âge ----------
+const ages = ref({})
+const ageError = ref('')
+const ageConfirmOn = ref(false)
+async function loadAges() { ages.value = await adminAgeOverview().catch(() => ({})) }
+async function toggleSetting(key, value) {
+  ageError.value = ''
+  // Activer l'obligation coupe l'accès social de tous les comptes non vérifiés : confirmation d'abord
+  if (key === 'age_check_enabled' && value && !ageConfirmOn.value) { ageConfirmOn.value = true; return }
+  ageConfirmOn.value = false
+  try { await setSetting(key, value) } catch (e) { ageError.value = e.message; await loadSettings() }
+}
+async function setNumber(key, e) {
+  const n = Math.max(1, Math.min(5, Number(e.target.value) || 1))
+  try { await setSetting(key, n) } catch (err) { ageError.value = err.message }
+}
+async function verifyUser(u, on) {
+  try { await adminSetVerified(u.id, on); await loadAges() } catch (e) { ageError.value = e.message }
+}
+const verifiedCount = computed(() => Object.values(ages.value).filter((a) => a.verified_at).length)
+const methodLabel = { parent: 'parent', parrainage: 'parrainage', admin: 'admin' }
 const store = ref(null)   // jauge de stockage et de téléchargement
 async function loadStorage() {
   const { data } = await supabase.rpc('admin_storage')
@@ -175,7 +200,7 @@ async function load() {
     if (u) openBan(u)
   }
 }
-onMounted(() => { load(); loadReports(); loadSos(); loadStorage() })
+onMounted(() => { load(); loadReports(); loadSos(); loadStorage(); loadAges() })
 
 const filtered = computed(() => {
   const q = query.value.trim().toLowerCase()
@@ -317,6 +342,38 @@ const date = (iso) => new Date(iso).toLocaleDateString('fr-FR', { day: 'numeric'
           </ul>
         </section>
 
+        <section class="card agebox">
+          <h2>🎂 Vérification de l'âge</h2>
+          <div class="srow">
+            <div class="grow"><strong>Obligatoire pour l'Étagère, la Brocante et le Cercle</strong>
+              <small class="muted">{{ verifiedCount }} compte{{ verifiedCount > 1 ? 's' : '' }} vérifié{{ verifiedCount > 1 ? 's' : '' }} sur {{ users.length }}</small></div>
+            <GlassToggle :model-value="settings.age_check_enabled" label="Vérification obligatoire" @update:model-value="toggleSetting('age_check_enabled', $event)" />
+          </div>
+          <div v-if="ageConfirmOn" class="warnbox">
+            <p>⚠️ Tous les comptes non vérifiés ({{ users.length - verifiedCount }}) perdront tout de suite l'accès à l'Étagère, à la Brocante et au Cercle, jusqu'à leur vérification.</p>
+            <button class="btn small danger-fill" @click="toggleSetting('age_check_enabled', true)">Activer quand même</button>
+            <button class="btn small" @click="ageConfirmOn = false">Annuler</button>
+          </div>
+          <div class="srow">
+            <div class="grow"><strong>Accord d'un parent par mail</strong><small class="muted">Moins de 18 ans. Nécessite l'Edge Function « parent-consent » et une clé Brevo.</small></div>
+            <GlassToggle :model-value="settings.age_method_parent" label="Accord parental" @update:model-value="toggleSetting('age_method_parent', $event)" />
+          </div>
+          <div class="srow">
+            <div class="grow"><strong>Parrainage par des amis vérifiés</strong><small class="muted">Même espace d'âge, amis, compte de 7 jours ou plus, 5 parrainages par mois maximum.</small></div>
+            <GlassToggle :model-value="settings.age_method_vouch" label="Parrainage" @update:model-value="toggleSetting('age_method_vouch', $event)" />
+          </div>
+          <div class="srow">
+            <div class="grow"><strong>Parrainage chez les moins de 18 ans</strong><small class="muted">Moins sûr que l'accord d'un parent.</small></div>
+            <GlassToggle :model-value="settings.vouch_for_minors" label="Parrainage chez les mineurs" @update:model-value="toggleSetting('vouch_for_minors', $event)" />
+          </div>
+          <div class="srow nums">
+            <label>Parrains nécessaires (adultes) <input type="number" min="1" max="5" :value="settings.vouches_adult" @change="setNumber('vouches_adult', $event)" /></label>
+            <label>Parrains nécessaires (moins de 18 ans) <input type="number" min="1" max="5" :value="settings.vouches_minor" @change="setNumber('vouches_minor', $event)" /></label>
+          </div>
+          <p v-if="ageError" class="error">{{ ageError }}</p>
+          <small class="muted">Tu peux aussi vérifier un compte à la main dans la liste ci-dessous (pour démarrer, ou en cas de problème).</small>
+        </section>
+
         <section>
           <h2>Utilisateurs</h2>
           <div class="filters">
@@ -336,9 +393,13 @@ const date = (iso) => new Date(iso).toLocaleDateString('fr-FR', { day: 'numeric'
                 <strong>{{ u.pseudo }}</strong>
                 <span v-if="u.is_admin" class="tag">Admin</span>
                 <span class="tag" :class="u.age_group || 'none'">{{ u.age_group === 'minor' ? `Moins de 18 ans · ${u.age} ans` : u.age_group === 'adult' ? `Adulte · ${u.age} ans` : 'Âge non renseigné' }}</span>
-                <small class="muted">Inscrit le {{ date(u.created_at) }} · {{ u.devices }} appareil{{ u.devices > 1 ? 's' : '' }} · {{ u.in_brocante }} en brocante</small>
+                <span class="tag" :class="ages[u.id]?.verified_at ? 'ok' : 'none'">{{ ages[u.id]?.verified_at ? `Âge vérifié (${methodLabel[ages[u.id].method] ?? ''})` : ages[u.id]?.parent_status === 'pending' ? 'Parent contacté' : ages[u.id]?.parent_status === 'refused' ? 'Parent a refusé' : 'Âge non vérifié' }}</span>
+                <small class="muted">Inscrit le {{ date(u.created_at) }} · {{ u.devices }} appareil{{ u.devices > 1 ? 's' : '' }} · {{ u.in_brocante }} en brocante<template v-if="ages[u.id]?.vouches"> · {{ ages[u.id].vouches }} parrain{{ ages[u.id].vouches > 1 ? 's' : '' }}</template></small>
               </div>
-              <button v-if="!u.is_admin" class="btn small danger" @click="openBan(u)">Bannir</button>
+              <div class="uact">
+                <button v-if="!u.is_admin" class="btn small" @click="verifyUser(u, !ages[u.id]?.verified_at)">{{ ages[u.id]?.verified_at ? 'Retirer la vérif.' : '✅ Vérifier' }}</button>
+                <button v-if="!u.is_admin" class="btn small danger" @click="openBan(u)">Bannir</button>
+              </div>
             </li>
           </ul>
         </section>
@@ -402,9 +463,9 @@ const date = (iso) => new Date(iso).toLocaleDateString('fr-FR', { day: 'numeric'
 
 <style scoped>
 .topbar {
-  position: sticky; top: 0; z-index: 5; display: flex; align-items: center; gap: 12px;
-  padding: calc(env(safe-area-inset-top) + 12px) 16px 12px;
-  background: var(--bar-bg); backdrop-filter: var(--glass-filter); border-bottom: 1px solid var(--line);
+  position: sticky; top: var(--nav-h); z-index: 5; display: flex; align-items: center; gap: 12px;
+  padding: 12px 16px 12px;
+  background: var(--bar-bg); border-bottom: 1px solid var(--line);
 }
 .title { font-weight: 800; flex: 1; }
 .gauge { display: flex; flex-direction: column; gap: 10px; }
@@ -416,6 +477,17 @@ const date = (iso) => new Date(iso).toLocaleDateString('fr-FR', { day: 'numeric'
 .gauge .vi { background: var(--accent-2); }
 .check { flex-direction: row; align-items: flex-start; gap: 10px; color: var(--text); font-size: 0.88rem; }
 .check input { width: 20px; height: 20px; margin-top: 1px; accent-color: var(--danger); }
+.agebox { display: flex; flex-direction: column; gap: 12px; }
+.agebox h2 { margin: 0; }
+.srow { display: flex; align-items: center; gap: 12px; }
+.srow .grow { display: flex; flex-direction: column; gap: 2px; font-size: 15px; }
+.srow small { font-size: 13px; }
+.nums { flex-wrap: wrap; }
+.nums label { flex: 1; min-width: 200px; }
+.warnbox { background: rgba(227, 0, 0, 0.06); border: 1px solid rgba(227, 0, 0, 0.3); border-radius: 12px; padding: 12px; display: flex; flex-wrap: wrap; gap: 8px; align-items: center; font-size: 14px; }
+.warnbox p { margin: 0; width: 100%; }
+.uact { display: flex; flex-direction: column; gap: 6px; align-items: flex-end; }
+.tag.ok { color: var(--ok); }
 .guide { font-size: 0.86rem; line-height: 1.45; border-color: rgba(255, 59, 48, 0.4); margin-bottom: 10px; }
 .guide a { color: var(--accent-2); font-weight: 700; }
 .sos { display: flex; flex-direction: column; gap: 8px; margin-bottom: 10px; border-color: rgba(255, 59, 48, 0.45); }
@@ -455,7 +527,7 @@ input { width: 100%; }
 .tag.none { color: var(--muted); background: var(--line-soft); }
 .btn.danger { border-color: rgba(255, 59, 48, 0.5); color: var(--danger); background: transparent; }
 .btn.danger-fill { background: var(--danger); border-color: var(--danger); color: #fff; }
-.overlay { position: fixed; inset: 0; z-index: 30; background: var(--scrim); backdrop-filter: blur(5px); display: flex; align-items: center; justify-content: center; padding: 16px; }
+.overlay { position: fixed; inset: 0; z-index: 30; background: var(--scrim); display: flex; align-items: center; justify-content: center; padding: 16px; }
 .sheet { background: var(--sheet-bg); width: 100%; max-width: 480px; display: flex; flex-direction: column; gap: 12px; max-height: 92dvh; overflow-y: auto; }
 .sheet h3 { margin: 0; }
 .warn { margin: 0; font-size: 0.88rem; line-height: 1.45; background: rgba(255, 59, 48, 0.08); border: 1px solid rgba(255, 59, 48, 0.35); border-radius: 10px; padding: 10px 12px; }

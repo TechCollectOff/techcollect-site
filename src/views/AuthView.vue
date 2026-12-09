@@ -3,6 +3,7 @@ const logo = import.meta.env.BASE_URL + 'favicon.svg'
 import { ref, computed } from 'vue'
 import { useRoute } from 'vue-router'
 import { signIn, signUp, auth } from '../lib/auth'
+import { settings } from '../lib/settings'
 
 const route = useRoute()
 const mode = ref(route.query.inscription || auth.wantSignup ? 'signup' : 'login') // 'login' | 'signup'
@@ -13,6 +14,7 @@ const age = ref(null)
 const password = ref('')
 const confirm = ref('')
 const error = ref('')
+const termsOk = ref(false)
 const loading = ref(false)
 
 const isSignup = computed(() => mode.value === 'signup')
@@ -31,7 +33,12 @@ async function submit() {
   }
   loading.value = true
   try {
-    if (isSignup.value) await signUp(email.value, pseudo.value, password.value, age.value)
+    if (isSignup.value) {
+      if (!termsOk.value) throw new Error('Accepte les conditions pour créer ton compte.')
+      // Les conditions seront enregistrées dès que le compte existe (voir TermsSheet)
+      try { sessionStorage.setItem('tc-terms-ok', String(settings.terms_version)) } catch { /* rien */ }
+      await signUp(email.value, pseudo.value, password.value, age.value)
+    }
     else await signIn(email.value, password.value)
     // la redirection vers l'accueil est gérée par App.vue
   } catch (e) {
@@ -87,9 +94,14 @@ async function submit() {
         <input v-model="confirm" type="password" autocomplete="new-password" minlength="8" required />
       </label>
 
+      <label v-if="isSignup" class="terms">
+        <input v-model="termsOk" type="checkbox" required />
+        <span>J'ai lu et j'accepte les <RouterLink to="/conditions">conditions générales</RouterLink> et les <RouterLink :to="{ path: '/conditions', query: { onglet: 'utilisation' } }">conditions d'utilisation</RouterLink>.</span>
+      </label>
+
       <p v-if="error" class="error">{{ error }}</p>
 
-      <button class="btn primary" :disabled="loading">
+      <button class="btn primary" :disabled="loading || (isSignup && !termsOk)">
         {{ loading ? 'Patiente…' : isSignup ? 'Créer mon compte' : 'Se connecter' }}
       </button>
 
@@ -103,6 +115,7 @@ async function submit() {
       </button>
     </form>
     <RouterLink to="/confidentialite" class="privacy-link">🔒 Confidentialité : le strict nécessaire, rien n'est revendu</RouterLink>
+    <RouterLink to="/conditions" class="privacy-link">📜 Conditions générales et d'utilisation</RouterLink>
   </main>
 </template>
 
@@ -131,4 +144,6 @@ async function submit() {
 .safety { margin: 0; font-size: 0.82rem; line-height: 1.45; color: var(--text); background: rgba(10, 132, 255, 0.08); border: 1px solid rgba(10, 132, 255, 0.22); border-radius: 14px; padding: 10px 12px; }
 .privacy-link { color: var(--muted); font-size: 0.85rem; text-decoration: none; }
 .link { background: none; border: 0; color: var(--accent); cursor: pointer; font: inherit; padding: 4px; }
+.terms { flex-direction: row; align-items: flex-start; gap: 10px; color: var(--text); font-size: 14px; }
+.terms input { width: 20px; height: 20px; margin-top: 1px; accent-color: var(--accent); flex-shrink: 0; }
 </style>

@@ -141,7 +141,7 @@ const label = (d) => (d.category === 'other' ? `✨ ${d.model}` : `${CATEGORIES[
 </template>
 
 <style scoped>
-.overlay { position: fixed; inset: 0; z-index: 40; background: var(--scrim); backdrop-filter: blur(6px); display: flex; align-items: flex-end; justify-content: center; padding: 12px; }
+.overlay { position: fixed; inset: 0; z-index: 40; background: var(--scrim); display: flex; align-items: flex-end; justify-content: center; padding: 12px; }
 @media (min-width: 700px) { .overlay { align-items: center; } }
 .sheet { background: var(--sheet-bg); width: 100%; max-width: 480px; display: flex; flex-direction: column; gap: 10px; max-height: 92dvh; overflow-y: auto; color: var(--text); }
 header { display: flex; align-items: center; justify-content: space-between; }

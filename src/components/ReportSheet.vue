@@ -92,7 +92,7 @@ async function submit() {
 </template>
 
 <style scoped>
-.overlay { position: fixed; inset: 0; z-index: 40; background: var(--scrim); backdrop-filter: blur(5px); display: flex; align-items: flex-end; justify-content: center; padding: 12px; }
+.overlay { position: fixed; inset: 0; z-index: 40; background: var(--scrim); display: flex; align-items: flex-end; justify-content: center; padding: 12px; }
 @media (min-width: 700px) { .overlay { align-items: center; } }
 .sheet { background: var(--sheet-bg); width: 100%; max-width: 480px; display: flex; flex-direction: column; gap: 12px; max-height: 92dvh; overflow-y: auto; }
 header { display: flex; align-items: center; justify-content: space-between; }
