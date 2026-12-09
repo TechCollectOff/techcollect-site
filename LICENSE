@@ -1,0 +1,16 @@
+TechCollect
+Copyright (c) 2026 TechCollect. Tous droits réservés.
+
+Le code source, les éléments visuels (interface, icônes, illustrations),
+les éléments audio et les textes de TechCollect sont protégés.
+
+Il est interdit, sans autorisation écrite préalable, de copier, reproduire,
+modifier, adapter, redistribuer ou réutiliser tout ou partie de ces éléments,
+y compris sous une forme modifiée. Seuls les développeurs expressément
+autorisés par TechCollect peuvent travailler sur ce code.
+
+Consulter ce dépôt ne donne aucun droit d'utilisation.
+
+Exception : les bibliothèques open source tierces utilisées par TechCollect
+(par exemple Vue, Vite, supabase-js) restent soumises à leurs propres
+licences, disponibles dans leurs dossiers respectifs.

@@ -26,8 +26,23 @@ npm run dev
 ```
 
 ## Base de données
-Scripts à lancer dans l'ordre dans Supabase (SQL Editor) : `schema.sql`, puis `002` à `011`.
+Scripts à lancer dans l'ordre dans Supabase (SQL Editor) : `schema.sql`, puis `002` à `012`.
+
+### Vérification de l'âge (accord parental par mail)
+1. Crée un compte gratuit sur Brevo et valide une adresse d'expéditeur.
+2. Déploie la fonction : `supabase functions deploy parent-consent`
+3. Ajoute les secrets : `supabase secrets set BREVO_API_KEY=... SENDER_EMAIL=... SITE_URL=https://techcollectoff.github.io/`
+4. Active la vérification dans le panneau Administration (désactivée par défaut).
+
+## Fermeture de TechCollect et arrivée de Backspace
+- Jusqu'au 10 décembre 2026 à 00:00 (Paris) : message d'adieu à chaque ouverture, onglet « Projet Backspace » (`#/backspace`), téléchargement des données en ZIP.
+- Ensuite, automatiquement et sans nouveau déploiement : la page Backspace (`src/views/BackspaceLanding.vue`) remplace TechCollect à la même adresse, avec connexion et téléchargement des données jusqu'au 1er janvier 2027 à 00:00. Dates dans `src/lib/transition.js`.
+- Suppression de la Brocante et de l'Étagère à minuit : Edge Function `fin-techcollect` (déployée avec « Verify JWT » désactivé) + `sql/013_fin_techcollect.sql` (pg_cron).
+- Icône et manifest de Backspace : `public/backspace-*.png`, `public/backspace.webmanifest`.
 
 ## Déploiement
 GitHub Pages publie le dossier `docs/` de la branche `main` (Settings > Pages > Deploy from a branch > `main` / `/docs`).
 Après une modification : `npm run build`, puis remplacer le contenu de `docs/` par celui de `dist/` (garder `docs/.nojekyll`).
+
+## Licence
+Tous droits réservés. Voir `LICENSE`.
